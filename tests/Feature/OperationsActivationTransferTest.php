@@ -12,11 +12,11 @@ class OperationsActivationTransferTest extends TestCase {
  private function workbook(array $rows):UploadedFile {$bytes=app(BrandedSpreadsheet::class)->xlsx($rows);return UploadedFile::fake()->createWithContent('activation-import.xlsx',$bytes);}
  public function test_excel_preview_submission_hod_review_and_dashboard_population_are_end_to_end():void {
   $staff=$this->person();$hod=$this->person('manager');$this->actingAs($staff);
-  $file=fn()=>$this->workbook([['Activation','Client','Project','Brand','Location','Start date','End date','Status','Remarks'],['Workbook launch','Client A','Launch','Dove','Accra','27/11/2026','28/11/2026','planned','Ready for review']]);
-  $this->post(route('portal.operations.activation-transfers.preview'),['file'=>$file(),'week'=>'2026-11-23','date_format'=>'d/m/Y'])->assertSessionHasNoErrors()->assertRedirect();
+  $file=$this->workbook([['Activation','Client','Project','Brand','Location','Start date','End date','Status','Remarks'],['Workbook launch','Client A','Launch','Dove','Accra','27/11/2026','28/11/2026','planned','Ready for review']]);
+  $this->post(route('portal.operations.activation-transfers.preview'),['file'=>$file,'week'=>'2026-11-23','date_format'=>'d/m/Y'])->assertSessionHasNoErrors()->assertRedirect();
   $transfer=OperationsDataTransfer::sole();$this->assertSame('preview',$transfer->state);$this->assertDatabaseCount('operations_report_submissions',0);$this->assertDatabaseCount('performance_registers',0);
   $this->get(route('portal.operations.activation-transfers.index',['transfer'=>$transfer->id]))->assertOk()->assertSee('Workbook launch')->assertSee('2026-11-27');
-  $this->post(route('portal.operations.activation-transfers.preview'),['file'=>$file(),'week'=>'2026-11-23','date_format'=>'d/m/Y'])->assertRedirect();$this->assertDatabaseCount('operations_data_transfers',1);
+  $this->post(route('portal.operations.activation-transfers.preview'),['file'=>$file,'week'=>'2026-11-23','date_format'=>'d/m/Y'])->assertRedirect();$this->assertDatabaseCount('operations_data_transfers',1);
   $submit=route('portal.operations.activation-transfers.submit',$transfer);$this->post($submit,['revision'=>1])->assertSessionHasNoErrors()->assertRedirect();$this->post($submit,['revision'=>1])->assertRedirect();$this->assertDatabaseCount('operations_report_submissions',1);
   $entry=OperationsReportSubmission::sole();$this->assertSame('pending',$entry->state);$this->assertSame($staff->id,$entry->payload['owner_id']);
   $dash=route('dashboard',['weekly_department'=>'operations_projects','ops_tab'=>'projects','report_date'=>'2026-11-23']);$this->get($dash)->assertOk()->assertDontSee('Workbook launch');
