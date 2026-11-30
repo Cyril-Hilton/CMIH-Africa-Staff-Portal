@@ -105,9 +105,17 @@ class RegisteredUserController extends Controller
             $user->id
         );
 
-        $emailSent = false; // Login credentials are shown in the portal; outbound email is disabled.
+        $emailSent = false;
+        try {
+            $emailSent = Mail::to($user->contact_email)->send(new PortalCredentialsMail($user, $temporaryPassword)) !== null;
+        } catch (Throwable $e) {
+            // Never include passwords or message bodies in delivery diagnostics.
+            \Illuminate\Support\Facades\Log::warning('Registration credential email failed', ['user_id'=>$user->id,'exception'=>get_class($e)]);
+        }
 
-        session()->flash('status', 'Your CMIH profile is awaiting approval. Contact HR for your login details.');
+        session()->flash('status', $emailSent
+            ? 'Your CMIH profile is awaiting approval. Login details have been emailed to your contact address.'
+            : 'Your CMIH profile is awaiting approval. Contact HR for your login details.');
 
         return redirect()->route('login')
             ->with('generated_email', $email)

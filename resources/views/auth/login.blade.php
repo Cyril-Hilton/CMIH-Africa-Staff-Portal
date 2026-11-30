@@ -10,7 +10,7 @@
 
         @if (session('generated_email'))
             <div class="rounded-xl border border-brand-white/10 bg-brand-white/5 px-4 py-3 text-sm text-brand-white/80">
-                Your company email has been created: <span class="text-brand-white">{{ session('generated_email') }}</span>. Check your personal email for the temporary password.
+                Your company login has been created: <span class="text-brand-white">{{ session('generated_email') }}</span>. @if(session('email_sent'))Check your registered contact email for the temporary password.@endif
             </div>
         @endif
 

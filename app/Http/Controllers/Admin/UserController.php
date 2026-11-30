@@ -177,10 +177,15 @@ class UserController extends Controller
             'must_reset_password' => true,
         ]);
 
-        // The authorised administrator receives the temporary credentials in the portal below.
+        $sent = false;
+        try {
+            $sent = Mail::to($user->work_email ?: $user->contact_email)->send(new PortalCredentialsMail($user, $temporaryPassword)) !== null;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Credential reset email failed', ['user_id'=>$user->id,'exception'=>get_class($e)]);
+        }
 
         return back()
-            ->with('status', 'Credentials reset. Temporary login details are shown below.')
+            ->with('status', $sent ? 'Credentials reset and emailed. Temporary login details are shown below.' : 'Credentials reset, but email delivery failed. Share the temporary login details shown below securely.')
             ->with('temporary_password', $temporaryPassword)
             ->with('temporary_password_user', $user->name)
             ->with('temporary_password_email', $user->email);

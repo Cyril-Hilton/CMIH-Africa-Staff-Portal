@@ -58,7 +58,7 @@ class RegistrationTest extends TestCase
             'title' => 'New Staff Account Approval Needed',
         ]);
 
-        Mail::assertNotSent(PortalCredentialsMail::class);
+        Mail::assertSent(PortalCredentialsMail::class, fn($mail)=>$mail->hasTo('test@example.com'));
         Mail::assertNotSent(StaffIdCardMail::class);
     }
 }

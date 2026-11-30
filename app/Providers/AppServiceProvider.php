@@ -21,10 +21,17 @@ class AppServiceProvider extends ServiceProvider
     {
         \App\Support\PortalLinks::configureConsoleRoot();
 
-        // Organisation policy: portal notifications stay inside the application.
-        config(['performance.email_enabled'=>false,'creative.email_enabled'=>false,'mail.default'=>'array']);
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, fn () => false);
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, fn ($event) => $event->channel === 'mail' ? false : null);
+        // Account access and leave are the only approved outbound email categories.
+        config(['performance.email_enabled'=>false,'creative.email_enabled'=>false]);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, function ($event) {
+            $allowed = [\App\Mail\PortalCredentialsMail::class, \App\Mail\LeaveApprovalNeededMail::class,
+                \App\Mail\LeaveApplicantStatusMail::class, \App\Mail\LeaveCoverNotificationMail::class];
+            $notification = $event->data['__laravel_notification'] ?? null;
+            return in_array($event->data['__laravel_mailable'] ?? null, $allowed, true)
+                || in_array($notification, [\Illuminate\Auth\Notifications\ResetPassword::class, \App\Notifications\MerchandiserResetPassword::class], true) ? null : false;
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Notifications\Events\NotificationSending::class,
+            fn ($event) => $event->channel === 'mail' && !($event->notification instanceof \Illuminate\Auth\Notifications\ResetPassword) ? false : null);
 
 
         \Illuminate\Validation\Rules\Password::defaults(function () {
