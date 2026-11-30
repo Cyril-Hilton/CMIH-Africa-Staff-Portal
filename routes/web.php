@@ -431,6 +431,7 @@ Route::middleware(['auth', 'active', 'clocked_in'])->prefix('portal')->name('por
     Route::post('/operations/activation-transfers/preview', [\App\Http\Controllers\Portal\OperationsActivationTransferController::class, 'preview'])->name('operations.activation-transfers.preview');
     Route::post('/operations/activation-transfers/export', [\App\Http\Controllers\Portal\OperationsActivationTransferController::class, 'requestExport'])->name('operations.activation-transfers.export');
     Route::post('/operations/activation-transfers/{transfer}/submit', [\App\Http\Controllers\Portal\OperationsActivationTransferController::class, 'submit'])->name('operations.activation-transfers.submit');
+    Route::post('/operations/activation-transfers/{transfer}/approve-import', [\App\Http\Controllers\Portal\OperationsActivationTransferController::class, 'approveImport'])->name('operations.activation-transfers.approve-import');
     Route::post('/operations/activation-transfers/{transfer}/review', [\App\Http\Controllers\Portal\OperationsActivationTransferController::class, 'review'])->name('operations.activation-transfers.review');
     Route::get('/operations/activation-transfers/{transfer}/download', [\App\Http\Controllers\Portal\OperationsActivationTransferController::class, 'download'])->name('operations.activation-transfers.download');
     Route::post('/operations/reporting', [\App\Http\Controllers\Portal\OperationsReportingController::class, 'save'])->name('operations.reporting.save');

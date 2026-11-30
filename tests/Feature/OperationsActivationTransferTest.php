@@ -25,6 +25,37 @@ class OperationsActivationTransferTest extends TestCase {
   $this->get($dash)->assertOk()->assertSee('Workbook launch');$this->assertDatabaseCount('performance_registers',1);
   $this->get(route('portal.operations.activation-transfers.index',['transfer'=>$transfer->id]))->assertOk()->assertSee('1 / 1 rows approved');
  }
+ private function submittedImport():array {
+  $staff=$this->person();$hod=$this->person('manager');$this->actingAs($staff)->post(route('portal.operations.activation-transfers.preview'),['file'=>$this->workbook([['Activation','Start Date','End Date','Report Shared','Project Lead','Reporting week'],['Historical activation','04/01/2026','04/01/2026','Yes','Original lead','2025-12-29'],['Current activation','30/11/2026','30/11/2026','No','Another lead','2026-11-30'],['Future activation','14/12/2026','14/12/2026','','','2026-12-14']]),'week'=>'2026-11-30','date_format'=>'d/m/Y'])->assertSessionHasNoErrors();
+  $t=OperationsDataTransfer::sole();$this->post(route('portal.operations.activation-transfers.submit',$t),['revision'=>1])->assertSessionHasNoErrors();return [$staff,$hod,$t->fresh()];
+ }
+ public function test_hod_can_publish_the_import_once_and_both_table_and_overview_use_all_approved_rows():void {
+  [$staff,$hod,$t]=$this->submittedImport();$url=route('portal.operations.activation-transfers.approve-import',$t);
+  $this->post($url,['revision'=>$t->revision,'confirm_reviewed'=>1])->assertForbidden();
+  $this->actingAs($hod)->get(route('portal.operations.activation-transfers.index',['transfer'=>$t->id]))->assertOk()->assertSee('Approve &amp; Publish Import',false)->assertSee('weekly_from=2025-12-29',false)->assertSee('weekly_to=2026-12-20',false);
+  $this->post($url,['revision'=>$t->revision])->assertSessionHasErrors('confirm_reviewed');$this->assertDatabaseCount('performance_registers',0);
+  $first=OperationsReportSubmission::first();$this->post(route('portal.operations.reporting.review',$first),['revision'=>1,'decision'=>'approve'])->assertSessionHasNoErrors();
+  $this->post($url,['revision'=>$t->revision,'confirm_reviewed'=>1])->assertSessionHasNoErrors();
+  $this->assertSame('approved',$t->fresh()->state);$this->assertSame($hod->id,$t->fresh()->reviewed_by);$this->assertDatabaseCount('performance_registers',3);$this->assertSame(3,OperationsReportSubmission::where('state','published')->count());
+  $this->post($url,['revision'=>$t->revision,'confirm_reviewed'=>1])->assertSessionHasNoErrors();$this->assertDatabaseCount('performance_registers',3);
+  $range=['weekly_department'=>'operations_projects','ops_tab'=>'projects','weekly_from'=>'2025-12-29','weekly_to'=>'2026-12-20'];$this->get(route('dashboard',$range))->assertOk()->assertSee('Historical activation')->assertSee('Current activation')->assertSee('Future activation');
+  $request=\Illuminate\Http\Request::create('/portal/operations','GET',['ops_tab'=>'overview','weekly_from'=>'2025-12-29','weekly_to'=>'2026-12-20']);$request->setUserResolver(fn()=>$hod);$request->setRouteResolver(fn()=>app('router')->getRoutes()->getByName('portal.operations'));app()->instance('request',$request);
+  $data=app(OperationsReporting::class)->build($request);$this->assertSame(3,$data['summary']['activations']);$this->assertSame(1,$data['summary']['activation_reports_shared']);$this->assertSame(3,$data['overviewCharts']['activations']);$this->assertSame(1,$data['breakdowns']['Project Lead']['Original lead']);
+ }
+ public function test_batch_approval_rejects_modified_or_stale_imports_without_partial_publication():void {
+  [$staff,$hod,$t]=$this->submittedImport();$url=route('portal.operations.activation-transfers.approve-import',$t);$this->actingAs($hod);
+  $this->post($url,['revision'=>1,'confirm_reviewed'=>1])->assertStatus(409);
+  $entry=OperationsReportSubmission::latest('id')->first();$payload=$entry->payload;$payload['title']='Changed after workbook review';$entry->update(['payload'=>$payload]);
+  $this->post($url,['revision'=>$t->revision,'confirm_reviewed'=>1])->assertStatus(409);$this->assertDatabaseCount('performance_registers',0);$this->assertSame(3,OperationsReportSubmission::where('state','pending')->count());$this->assertSame('submitted',$t->fresh()->state);
+ }
+ public function test_blocked_individual_and_import_approvals_keep_the_request_visible_and_pending():void {
+  [$staff,$hod,$t]=$this->submittedImport();$entry=OperationsReportSubmission::first();$this->actingAs($hod)->withHeader('X-Test-Enforce-ClockIn','1');
+  $this->post(route('portal.operations.activation-transfers.approve-import',$t),['revision'=>$t->revision,'confirm_reviewed'=>1])->assertRedirect(route('portal.operations.activation-transfers.index',['transfer'=>$t->id]))->assertSessionHasErrors('attendance');
+  $this->post(route('portal.operations.reporting.review',$entry),['revision'=>1,'decision'=>'approve'])->assertSessionHasErrors('attendance');
+  $export=OperationsDataTransfer::create(['submitted_by'=>$staff->id,'type'=>'export','state'=>'pending','format'=>'xlsx','payload'=>['rows'=>[],'headings'=>[]]]);
+  $this->post(route('portal.operations.activation-transfers.review',$export),['revision'=>1,'decision'=>'approve'])->assertRedirect(route('portal.operations.activation-transfers.index',['transfer'=>$export->id]))->assertSessionHasErrors('attendance');
+  $this->assertDatabaseCount('performance_registers',0);$this->assertSame('pending',$entry->fresh()->state);$this->assertSame('submitted',$t->fresh()->state);$this->assertSame('pending',$export->fresh()->state);
+ }
  public function test_common_excel_date_representations_are_parsed_without_guessing_numeric_order():void {
   $staff=$this->person();$parser=app(\App\Services\OperationsActivationImport::class);
   foreach(['30/11/2026','30/11/26','30-11-2026','30.11.2026','30 Nov 2026','30-Nov-26','November 30, 2026','30th November 2026','2026-11-30','2026-11-30T09:30:00Z','2026-11-30 09:30:00'] as $date){

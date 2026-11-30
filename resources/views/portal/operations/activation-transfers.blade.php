@@ -13,7 +13,26 @@
 <p>{{ $transfer->payload['filename'] }} · {{ count($transfer->payload['rows']) }} rows</p>
 <div class="br-table-wrap" tabindex="0"><table class="br-table"><thead><tr><th>Workbook row</th><th>Activation</th><th>Client / Project</th><th>Owner</th><th>Reporting week</th><th>Dates / data</th></tr></thead><tbody>@foreach($transfer->payload['rows'] as $row)<tr><td>{{ $row['source_row'] }}</td><td>{{ $row['title'] }}</td><td>{{ $row['client'] }}<br>{{ $row['project'] }}</td><td>{{ \App\Models\User::find($row['owner_id'])?->name }}</td><td>{{ $row['period_start'] }}</td><td><details><summary>Review all values</summary><dl>@foreach($row['data'] as $field=>$value)<dt>{{ \Illuminate\Support\Str::headline($field) }}</dt><dd>{{ $value }}</dd>@endforeach</dl></details></td></tr>@endforeach</tbody></table></div>
 @if($transfer->state==='preview'&&$transfer->submitted_by===auth()->id())<form method="POST" action="{{ route('portal.operations.activation-transfers.submit',$transfer) }}" class="mt-4" data-no-silent data-no-ajax>@csrf<input type="hidden" name="revision" value="{{ $transfer->revision }}">@if($transfer->payload['unmapped'])<label class="block mb-3"><input type="checkbox" name="accept_unmapped" value="1" required> I confirm these unsupported columns will not be imported: {{ implode(', ',$transfer->payload['unmapped']) }}</label>@endif<button class="ops-button ops-primary">Submit {{ count($transfer->payload['rows']) }} rows for HOD review</button></form>@endif
-@if($transfer->state==='submitted')@php($states=\App\Models\OperationsReportSubmission::whereIn('id',$transfer->payload['submission_ids']??[])->get())<p class="br-status">{{ $states->where('state','published')->count() }} / {{ $states->count() }} rows approved and published.</p><a class="ops-button" href="{{ route('portal.operations',['ops_tab'=>'projects','ops_review'=>0]) }}#operations-reviews">Open {{ $manager?'team':'my' }} entries &amp; reviews</a>@endif
+@if(in_array($transfer->state,['submitted','approved']))@php
+$states=\App\Models\OperationsReportSubmission::whereIn('id',$transfer->payload['submission_ids']??[])->get();
+@endphp
+<p class="br-status">{{ $states->where('state','published')->count() }} / {{ $states->count() }} rows approved and published.</p><a class="ops-button" href="{{ route('portal.operations',['ops_tab'=>'projects','ops_review'=>0]) }}#operations-reviews">Open {{ $manager?'team':'my' }} entries &amp; reviews</a>@endif
+@if(in_array($transfer->state,['submitted','approved']))
+@php
+$importRows=collect($transfer->payload['rows']);$rangeFrom=$importRows->min('period_start');$rangeTo=$importRows->max('period_end');$owners=$importRows->pluck('owner_id')->unique();
+$viewImport=fn($tab)=>route('dashboard',array_filter(['weekly_department'=>'operations_projects','ops_tab'=>$tab,'weekly_from'=>$rangeFrom,'weekly_to'=>$rangeTo,'ops_owner'=>$owners->count()===1?$owners->first():null])).'#staff-weekly-performance';
+@endphp
+@if($transfer->reviewed_at)<p class="br-status">Import approved by {{ \App\Models\User::find($transfer->reviewed_by)?->name }} · {{ $transfer->reviewed_at->format('d M Y H:i') }}</p>@endif
+<p class="br-help">Publication and work status are separate. Only HOD-approved entries appear in the table and overview. These entries cover {{ $rangeFrom }} to {{ $rangeTo }}; the current-week view shows only entries in that week.</p>
+@if($manager&&$transfer->state==='submitted'&&$states->where('state','pending')->count())
+<form method="POST" action="{{ route('portal.operations.activation-transfers.approve-import',$transfer) }}" data-no-silent data-no-ajax class="mt-4 space-y-3">@csrf
+<input type="hidden" name="revision" value="{{ $transfer->revision }}">
+<label class="block"><input type="checkbox" name="confirm_reviewed" value="1" required> I have reviewed the imported rows and approve publishing the pending entries.</label>
+<button class="ops-button ops-primary">Approve &amp; Publish Import</button>
+</form>
+@endif
+<div class="flex flex-wrap gap-3 mt-4"><a class="ops-button" href="{{ $viewImport('projects') }}">View activations · full imported period</a><a class="ops-button" href="{{ $viewImport('overview') }}">View overview · full imported period</a></div>
+@endif
 @else
 <p>{{ count($transfer->payload['rows']) }} approved activation rows · {{ strtoupper($transfer->format) }} · Frozen snapshot</p><p class="br-help">The data below is the exact file content being approved. Later dashboard changes do not change this request.</p>
 <div class="br-table-wrap" tabindex="0"><table class="br-table"><thead><tr>@foreach($transfer->payload['headings'] as $heading)<th>{{ $heading }}</th>@endforeach</tr></thead><tbody>@foreach($transfer->payload['rows'] as $row)<tr>@foreach($row as $value)<td>{{ is_array($value)?json_encode($value):$value }}</td>@endforeach</tr>@endforeach</tbody></table></div>

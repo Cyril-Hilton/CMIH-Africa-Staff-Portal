@@ -108,13 +108,17 @@ class OperationsReporting
         $modules = $request->routeIs('portal.operations');
         $anchor = $modules ? 'operations-reporting' : 'staff-weekly-performance';
         $returnQuery = $request->only(['report_period', 'report_date', 'ops_tab', 'ops_owner', 'ops_q', 'ops_sort', 'ops_status', 'ops_direction', 'ops_rows', 'ops_warehouse', 'ops_source']);
+        if($request->attributes->get('explicit_weekly_period')){
+            unset($returnQuery['report_period'],$returnQuery['report_date']);
+            $returnQuery['weekly_from']=$from;$returnQuery['weekly_to']=$to;
+        }
         $returnQuery += app(AssetTableFilters::class)->values($request);
         if($request->has('ops_tables')){$request->validate(['ops_tables'=>'array']);$returnQuery['ops_tables']=$request->input('ops_tables');}
         $returnQuery['ops_tab'] = $tab;
         $returnQuery += $modules ? ['module_view' => 'overview'] : ['weekly_department' => self::DEPARTMENT];
         $workspaceUrl = fn (array $parameters = [], bool $keepPeriod = true) => route(
             $modules ? 'portal.operations' : 'dashboard',
-            array_filter(array_replace($keepPeriod ? $returnQuery : array_diff_key($returnQuery, ['report_period' => true, 'report_date' => true]), $parameters), fn ($value) => $value !== null && $value !== '')
+            array_filter(array_replace($keepPeriod ? $returnQuery : array_diff_key($returnQuery, ['report_period' => true, 'report_date' => true, 'weekly_from'=>true, 'weekly_to'=>true]), $parameters), fn ($value) => $value !== null && $value !== '')
         ).'#'.(isset($parameters['ops_review']) ? 'operations-reviews' : (isset($parameters['ops_add']) || isset($parameters['ops_edit']) ? 'operations-entry' : $anchor));
         $approved = PerformanceRegister::query()->whereIn('department', User::departmentAliases(self::DEPARTMENT))->whereIn('kind',array_keys(self::schemas()))->whereNotNull('approved_at');
         $published = (clone $approved)->where(fn (Builder $q) => $q->whereNull('data->import_undated')->orWhere('data->import_undated', false))
@@ -180,10 +184,10 @@ class OperationsReporting
             $executionTrend = $this->executionTrend($approved, $request->query('report_period', 'week'), $from, $to, $owner, $search);
             $overviewCharts=app(OperationsOverviewCharts::class)->build($rows,$executionTrend);
             $summary['activation_targets_met']=$overviewCharts['targets_met'];$summary['pending_procurements']=$overviewCharts['pending_procurements'];$summary['overdue_fabrications']=$overviewCharts['overdue_fabrications'];
-            $summary['activation_reports_shared'] = $activationRows->filter(fn ($row) => (! empty($row->data['report_shared_on']) || ($row->data['import_report_shared'] ?? null) === true))->count();
+            $summary['activation_reports_shared'] = $activationRows->filter(fn ($row) => app(OperationsTracker::class)->derived('activation',$row->data)['report_shared'] === true)->count();
             foreach (['brand' => 'Brand', 'location' => 'Location', 'lead' => 'Project Lead'] as $field => $label) {
                 $breakdowns[$label] = $rows->where('kind', 'activation')->countBy(fn ($row) => $field === 'lead'
-                    ? ($staff->firstWhere('id', $row->owner_id)?->name ?? 'Unassigned')
+                    ? (trim(strip_tags($row->data['source_project_lead']??'')) ?: ($staff->firstWhere('id', $row->owner_id)?->name ?? 'Unassigned'))
                     : strip_tags($row->data[$field] ?? 'Not recorded'))->sortDesc();
             }
         }

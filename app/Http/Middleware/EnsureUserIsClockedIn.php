@@ -84,6 +84,15 @@ class EnsureUserIsClockedIn
                 ], 403);
             }
 
+            if(in_array($currentRoute,['portal.operations.activation-transfers.approve-import','portal.operations.activation-transfers.review'],true)){
+                return redirect()->route('portal.operations.activation-transfers.index',['transfer'=>($request->route('transfer') instanceof \Illuminate\Database\Eloquent\Model ? $request->route('transfer')->id : $request->route('transfer'))])
+                    ->withErrors(['attendance'=>'Approval was not saved: clock in first, then approve again. The request remains pending.']);
+            }
+            if($currentRoute==='portal.operations.reporting.review'){
+                return redirect()->route('portal.operations',['ops_review'=>($request->route('submission') instanceof \Illuminate\Database\Eloquent\Model ? $request->route('submission')->id : $request->route('submission'))])->withFragment('operations-reviews')
+                    ->withErrors(['attendance'=>'Approval was not saved: clock in first, then approve again. The entry remains pending.']);
+            }
+
             // Weekly entry forms can be opened on the dashboard before clock-in.
             // Keep the completed form available when its write is blocked.
             if ($currentRoute === 'portal.operations.reporting.save' && ! $request->boolean('module_entry')) {
