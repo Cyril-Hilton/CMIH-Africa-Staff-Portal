@@ -42,7 +42,7 @@ class FinanceTableEntriesTest extends TestCase
         [$staff,$manager]=$this->team();
         foreach(FinanceDashboard::GROUPS as $tab=>$kinds){
             $response=$this->actingAs($staff)->get(route('portal.finance',['finance_tab'=>$tab,'finance_date'=>'2026-11-23']));
-            $response->assertOk();
+            $response->assertOk()->assertSee('<form data-no-silent method="GET"',false);
             foreach($kinds as $kind){$response->assertSee('data-finance-table="'.$kind.'"',false)->assertSee('id="finance-entry-title-'.$kind.'"',false)->assertSee('name="kind" value="'.$kind.'"',false);}
         }
         for($i=0;$i<12;$i++) foreach(['receipt','payment'] as $kind) PerformanceRegister::create(['department'=>'finance','kind'=>$kind,'reference'=>$kind.'-'.$i,'title'=>$kind.' '.$i,'owner_id'=>$staff->id,'submitted_by'=>$staff->id,'period_start'=>'2026-11-01','period_end'=>'2026-11-30','status'=>'in_progress','data'=>['value'=>100,'paid_amount'=>0]]);
@@ -50,6 +50,15 @@ class FinanceTableEntriesTest extends TestCase
         $data=app(FinanceDashboard::class)->build($request)['finance'];
         $this->assertSame(12,$data['tables']['receipt']->total());$this->assertSame(2,$data['tables']['receipt']->currentPage());$this->assertCount(2,$data['tables']['receipt']->items());
         $this->assertSame(1,$data['tables']['payment']->currentPage());$this->assertCount(10,$data['tables']['payment']->items());
+    }
+
+    public function test_dashboard_add_activity_opens_finance_tables_instead_of_the_removed_legacy_form(): void
+    {
+        [$staff]=$this->team();
+        $response=$this->actingAs($staff)->get(route('dashboard',['weekly_department'=>'finance']));
+        $response->assertOk()->assertSee('Choose Finance entry')->assertSee('Choose a table to open a new, empty entry.')
+            ->assertDontSee("document.getElementById('weekly-consolidated-form').classList.toggle('hidden')",false);
+        foreach(array_keys(FinanceDashboard::LABELS) as $kind) $response->assertSee('finance_kind='.$kind,false);
     }
 
     public function test_manual_entries_for_every_table_keep_typed_fields_and_require_manager_review(): void

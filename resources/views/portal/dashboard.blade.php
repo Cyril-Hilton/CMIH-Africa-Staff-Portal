@@ -367,7 +367,9 @@
             </div>
             <div class="dashboard-report-actions">
                 <button type="button" data-dashboard-present aria-pressed="false" class="rounded-lg border border-brand-white/20 px-4 py-2 text-sm">Presentation Mode</button>
-            @if($canManageActiveWeeklyDepartment && !$isBrandsWeeklyDepartment && !$isHrDashboard && !$isOperationsWeeklyDepartment)
+            @if($weeklyDepartmentFilter === 'finance' && \App\Services\FinanceDashboard::canWrite($user))
+                @include('portal.finance.add-activity')
+            @elseif($canManageActiveWeeklyDepartment && !$isBrandsWeeklyDepartment && !$isHrDashboard && !$isOperationsWeeklyDepartment)
                 <div class="flex flex-wrap gap-2">
                     <button type="button" data-report-settings onclick="document.getElementById('weekly-column-manager').classList.toggle('hidden')"
                             class="rounded-xl border border-brand-white/10 bg-brand-white/5 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-white/75 hover:bg-brand-white/10 hover:text-brand-white">

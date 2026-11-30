@@ -6,7 +6,7 @@ $fUrl=fn($changes=[])=>url()->current().'?'.http_build_query(array_merge(request
 $fMoney=fn($n)=>new \Illuminate\Support\HtmlString($n===null?'—':'GH&#8373; '.number_format((float)$n,2));
 $fWrite=\App\Services\FinanceDashboard::canWrite(auth()->user());
 @endphp
-<section id="finance-workspace" class="fd space-y-5" aria-label="Finance dashboard">
+<section data-no-silent id="finance-workspace" class="fd space-y-5" aria-label="Finance dashboard">
 <header class="fd-hero"><p class="fd-kicker">CMIH Africa / Finance & Accounting</p><div class="flex flex-wrap justify-between gap-4 items-center"><div><h3>Every figure. A clear picture.</h3><p class="fd-muted mt-2">{{ $f_from->format('d M Y') }} — {{ $f_to->format('d M Y') }} · {{ \App\Services\FinanceDashboard::TABS[$f_tab] }}</p></div><a class="fd-link" href="{{ route('portal.finance',['finance_tools'=>1]) }}">Claims & supplier invoice tools ↗</a></div></header>
 <nav aria-label="Finance breadcrumbs" class="fd-muted"><a href="{{ route('dashboard') }}">Dashboard</a> / <a href="{{ $fUrl(['finance_tab'=>'overview']) }}">Finance</a>@if($f_tab!=='overview') / {{ \App\Services\FinanceDashboard::TABS[$f_tab] }}@endif</nav>
 @if(session('status'))<p class="fd-notice" role="status">{{ session('status') }}</p>@endif
@@ -14,8 +14,8 @@ $fWrite=\App\Services\FinanceDashboard::canWrite(auth()->user());
 <nav class="fd-nav" aria-label="Finance sections">@foreach(\App\Services\FinanceDashboard::TABS as $id=>$label)<a href="{{ $fUrl(['finance_tab'=>$id]) }}" @if($f_tab===$id)aria-current="page"@endif>{{ $label }}</a>@endforeach</nav>
 <div class="fd-panel space-y-4">
 <nav class="fd-nav" aria-label="Finance team members"><a class="fd-person" href="{{ $fUrl(['finance_owner'=>null]) }}" @if(!$f_owner)aria-current="page"@endif>Everyone</a>@foreach($f_staff as $person)<a class="fd-person" href="{{ $fUrl(['finance_owner'=>$person->id]) }}" @if((int)$f_owner===$person->id)aria-current="page"@endif>{{ $person->name }}</a>@endforeach</nav>
-<form method="GET" action="{{ url()->current() }}#finance-workspace" class="fd-form" aria-label="Finance data filters" x-data="{period:@js($f_period)}">
-@foreach(request()->except(array_merge($fPageKeys,['finance_period','finance_date','finance_from','finance_to','finance_status','finance_q','finance_basis','finance_page','supplier_page','claim_page','finance_edit','finance_kind','finance_tools'])) as $key=>$val)@if(is_scalar($val))<input type="hidden" name="{{ $key }}" value="{{ $val }}">@endif @endforeach
+<form data-no-silent method="GET" action="{{ url()->current() }}#finance-workspace" class="fd-form" aria-label="Finance data filters" x-data="{period:@js($f_period)}">
+@foreach(request()->except(array_merge($fPageKeys,['finance_tab','finance_period','finance_date','finance_from','finance_to','finance_status','finance_q','finance_basis','finance_page','supplier_page','claim_page','finance_edit','finance_kind','finance_tools'])) as $key=>$val)@if(is_scalar($val))<input type="hidden" name="{{ $key }}" value="{{ $val }}">@endif @endforeach
 <input type="hidden" name="finance_tab" value="{{ $f_tab }}">
 <label>Period<select name="finance_period" x-model="period">@foreach(['day'=>'Day','week'=>'Week','month'=>'Month','year'=>'Year','custom'=>'Custom range'] as $id=>$label)<option value="{{ $id }}" @selected($f_period===$id)>{{ $label }}</option>@endforeach</select></label>
 <label>Reference date<input name="finance_date" type="date" value="{{ $f_date->toDateString() }}" required></label><label x-show="period==='custom'" x-cloak>Custom from<input type="date" name="finance_from" value="{{ $f_from->toDateString() }}"></label><label x-show="period==='custom'" x-cloak>Custom through<input type="date" name="finance_to" value="{{ $f_to->toDateString() }}"></label>

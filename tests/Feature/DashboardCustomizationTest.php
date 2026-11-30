@@ -785,7 +785,8 @@ class DashboardCustomizationTest extends TestCase
         $dashboard->assertSee('Weekly Department Reports');
         $dashboard->assertDontSee('Finance Weekly Visibility');
         $dashboard->assertDontSee(route('portal.dashboard.weekly-consolidated.update', $weeklyItem), false);
-        $dashboard->assertDontSee('+ Add Activity');
+        $dashboard->assertSee('Choose Finance entry');
+        $dashboard->assertDontSee("document.getElementById('weekly-consolidated-form').classList.toggle('hidden')", false);
     }
 
     public function test_cvo_can_see_mega_table_and_manage_weekly_consolidated_across_departments(): void

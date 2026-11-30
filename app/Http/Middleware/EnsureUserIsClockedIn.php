@@ -42,6 +42,13 @@ class EnsureUserIsClockedIn
             'portal.notifications.read',
             'portal.notifications.readAll',
             'portal.dashboard.live',
+            // Meeting actions live on the dashboard and can be maintained
+            // independently of attendance. Authentication still applies.
+            'portal.action-points.table',
+            'portal.action-points.archive',
+            'portal.action-points.store',
+            'portal.action-points.update',
+            'portal.action-points.destroy',
             'portal.awards.standings',
             'portal.tasks',
             'portal.tasks.show',
