@@ -122,6 +122,13 @@ class FinanceReportingController extends Controller
             FinanceDashboard::notify($row);
         });
 
-        return back()->with('status',FinanceDashboard::manager($request->user()) ? 'Finance manager entry published.' : 'Finance entry sent to Precious for review. It will appear in published figures after approval.');
+        $returnUrl = url()->previous();
+        $parts = parse_url($returnUrl);
+        if (($parts['host'] ?? null) !== parse_url(url('/'), PHP_URL_HOST) || !in_array($parts['path'] ?? '', ['/dashboard', '/portal/finance'], true)) $returnUrl = route('portal.finance');
+        $parts = parse_url($returnUrl);
+        parse_str($parts['query'] ?? '', $query);
+        unset($query['finance_kind'], $query['finance_edit']);
+        $returnUrl = url($parts['path'] ?? '/portal/finance').($query ? '?'.http_build_query($query) : '').'#finance-workspace';
+        return redirect()->to($returnUrl)->with('status',FinanceDashboard::manager($request->user()) ? 'Finance manager entry published.' : 'Finance entry sent to Precious for review. It will appear in published figures after approval.');
     }
 }

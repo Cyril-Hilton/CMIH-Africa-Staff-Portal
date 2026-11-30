@@ -25,6 +25,18 @@ class FinanceTableEntriesTest extends TestCase
         return ['kind'=>$kind,'title'=>'Manual '.$kind,'owner_id'=>$staff->id,'client'=>'Typed client','project'=>'Typed project','period_start'=>'2026-11-01','period_end'=>'2026-11-30','status'=>'in_progress','data'=>$data+['notes'=>'Finance comment'],'reason'=>'Original source checked'];
     }
 
+    public function test_successful_saves_close_the_modal_and_keep_the_selected_dashboard_filters(): void
+    {
+        [$staff,$manager]=$this->team();
+        foreach([$staff,$manager] as $viewer){
+            $from=route('portal.finance',['finance_tab'=>'invoices','finance_period'=>'month','finance_date'=>'2026-11-23','finance_kind'=>'invoice']);
+            $response=$this->actingAs($viewer)->from($from)->post(route('portal.finance.reporting.save'),$this->payload($viewer,'invoice',['notes'=>'Saved from modal']));
+            $response->assertSessionHasNoErrors();$target=$response->headers->get('Location');$this->assertStringNotContainsString('finance_kind',$target);$this->assertStringNotContainsString('finance_edit',$target);$this->assertStringContainsString('finance_tab=invoices',$target);
+            $html=$this->get($target)->assertOk()->getContent();$doc=new \DOMDocument;@$doc->loadHTML($html);$xp=new \DOMXPath($doc);$this->assertSame(0,$xp->query('//*[@data-finance-table="invoice" and contains(@x-init,"showModal")]')->length);
+        }
+        $row=PerformanceRegister::first();$this->actingAs($manager)->get(route('portal.finance',['finance_tab'=>'invoices','finance_date'=>'2026-11-23','finance_edit'=>$row->id]))->assertOk()->assertSee('finance_kind=invoice',false)->assertSee('freshEntry()',false);
+    }
+
     public function test_each_native_table_has_its_own_form_and_separate_pagination(): void
     {
         [$staff,$manager]=$this->team();

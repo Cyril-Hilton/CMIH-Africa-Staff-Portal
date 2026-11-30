@@ -5,9 +5,9 @@ $columns=\App\Services\FinanceDashboard::COLUMNS[$tableKind];
 $tableEdit=$f_edit && $f_edit->kind===$tableKind ? $f_edit : null;
 $openEntry=$tableEdit || request('finance_kind')===$tableKind || ($errors->any() && old('kind')===$tableKind);
 @endphp
-<section class="fd-panel space-y-4" data-finance-table="{{ $tableKind }}" x-data x-init="@if($openEntry)$nextTick(() => $refs.entry.showModal())@endif">
+<section class="fd-panel space-y-4" data-finance-table="{{ $tableKind }}" x-data="{ freshEntry(){this.$refs.entry.querySelector('form').dispatchEvent(new Event('finance-new-entry'));this.$refs.entry.showModal()} }" x-init="@if($openEntry)$nextTick(() => $refs.entry.showModal())@endif">
 <header class="fd-table-heading"><div><p class="fd-kicker">Finance entries</p><h4>{{ $tableLabel }} <span class="fd-badge">{{ $tableRows->total() }}</span></h4></div>
-@if($fWrite)<button type="button" @click="$refs.entry.showModal()" aria-haspopup="dialog">+ Add {{ match($tableKind){'revenue'=>'Finance Revenue','revenue_target'=>'Monthly Revenue Target','commercial_risk'=>'Commercial Risk','cash'=>'Cash Balance',default=>ucwords(str_replace('_',' ',$tableKind))} }}</button>@endif</header>
+@if($fWrite)@if($tableEdit)<a class="fd-link" href="{{ $fUrl(['finance_edit'=>null,'finance_kind'=>$tableKind]) }}">@else<button type="button" @click="freshEntry()" aria-haspopup="dialog">@endif+ Add {{ match($tableKind){'revenue'=>'Finance Revenue','revenue_target'=>'Monthly Revenue Target','commercial_risk'=>'Commercial Risk','cash'=>'Cash Balance',default=>ucwords(str_replace('_',' ',$tableKind))} }}@if($tableEdit)</a>@else</button>@endif @endif</header>
 <div class="fd-table-wrap"><table aria-label="{{ $tableLabel }}"><thead><tr>@foreach($columns as $label)<th scope="col">{{ $label }}</th>@endforeach<th scope="col">Review / actions</th></tr></thead><tbody>
 @forelse($tableRows as $row)
 <tr id="finance-record-{{ $row->id }}">

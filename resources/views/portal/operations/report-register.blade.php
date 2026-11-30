@@ -14,6 +14,8 @@
         'weekly_update' => ['progress_percent', 'deliverables'],
         default => [],
     };
+    $activationColumns = app(\App\Services\OperationsActivationImport::class)->trackerColumns();
+    $columnCount = $kind==='activation' ? count($activationColumns) : 6 + count($columns);
     $tracker = app(\App\Services\OperationsTracker::class);
 @endphp
 <section class="br-table-section" id="ops-table-{{ $tableKey }}">
@@ -27,6 +29,14 @@
     <div class="br-table-wrap" tabindex="0" role="region" aria-label="{{ $labels[$kind] }}">
         <table class="br-table ops-table" data-table-enhancer="off">
             <thead><tr>
+                @if($kind==='activation')
+                    @foreach($activationColumns as $field=>$label)
+                        @php
+                         $sortField=match($field){'title','client','status'=>$field,'duration_days'=>'data->duration_days',default=>'data->'.$field};
+                        @endphp
+                        @include('portal.operations.report-sort',['tableKey'=>$tableKey,'column'=>$label,'sortKey'=>$sortField])
+                    @endforeach
+                @else
                 @include('portal.operations.report-sort', ['tableKey'=>$tableKey,'column' => $kind === 'activation' ? 'Activation' : 'Activity', 'sortKey' => 'title'])
                 <th scope="col">Client</th>
                 <th scope="col">Supporting Staff</th>
@@ -34,6 +44,7 @@
                 @foreach($columns as $column)<th scope="col">{{ \Illuminate\Support\Str::headline($column) }}</th>@endforeach
                 @include('portal.operations.report-sort', ['tableKey'=>$tableKey,'column' => 'Status', 'sortKey' => 'status'])
                 <th scope="col">Reporting Week</th>
+                @endif
             </tr></thead>
             @forelse($entries as $entry)
                 @php
@@ -47,6 +58,18 @@
                 @endphp
                 <tbody x-data="{ expanded: false }">
                 <tr>
+                    @if($kind==='activation')
+                        @foreach($activationColumns as $field=>$label)
+                            @php
+                             $cell=match($field){'title'=>$entry->title,'client'=>$entry->client,'duration_days'=>$derived['duration_days']??null,'source_project_lead'=>$data['source_project_lead']??$data['project_in_charge']??$staff->firstWhere('id',$entry->owner_id)?->name,'report_shared'=>$data['report_shared']??$data['report_shared_on']??(isset($data['import_report_shared'])?($data['import_report_shared']?'Yes':'No'):null),'status'=>$data['activation_status']??$status,default=>$data[$field]??null};
+                            @endphp
+                            <td @class(['br-rich-cell'=>$field==='remarks'])>
+                             @if($field==='title')<button type="button" class="ops-expand" @click="expanded = !expanded" :aria-expanded="expanded.toString()" aria-controls="ops-register-{{ $entry->id }}"><span aria-hidden="true" x-text="expanded ? '−' : '+'">+</span> {{ $cell }}</button>
+                             @elseif(in_array($field,['starts_on','ends_on'])&&$cell){{ \Illuminate\Support\Carbon::parse($cell)->format('d M Y') }}
+                             @else{{ filled($cell)?strip_tags((string)$cell):'—' }}@endif
+                            </td>
+                        @endforeach
+                    @else
                     <td class="ops-title"><button type="button" class="ops-expand" @click="expanded = !expanded" :aria-expanded="expanded.toString()" aria-controls="ops-register-{{ $entry->id }}"><span aria-hidden="true" x-text="expanded ? '−' : '+'">+</span> {{ $canonicalProject?->project_name ?? $entry->title }}</button>@if($canonicalProject && $entry->title!==$canonicalProject->project_name)<small>Activation / work: {{ $entry->title }}</small>@endif</td>
                     <td>{{ $canonicalProject?->client_name ?? ($entry->client ?: '—') }}</td>
                     <td>@include('portal.operations.collaborator-badges', ['people' => $staff->whereIn('id', $data['collaborator_ids'] ?? [])])</td>
@@ -61,9 +84,10 @@
                     @endforeach
                     <td><span class="br-badge" data-ops-status="{{ \Illuminate\Support\Str::slug($status, '_') }}">{{ $status }}</span></td>
                     <td class="br-date-cell">{{ !empty($undated) ? 'Date not recorded' : $entry->period_start->format('d M Y') }}</td>
+                    @endif
                 </tr>
                 <tr id="ops-register-{{ $entry->id }}" class="ops-detail-row" x-show="expanded" style="display:none">
-                    <td colspan="{{ 6 + count($columns) }}">
+                    <td colspan="{{ $columnCount }}">
                         <div class="br-table-heading"><strong>{{ $entry->reference }}</strong>@if($canEdit)<a class="ops-button ops-primary" href="{{ $workspaceUrl(['ops_edit' => $entry->id]) }}">Edit Entry</a>@endif</div>
                         @if(!empty($data['operations_handover_id']))
                             @php($linkedHandover=\App\Models\OperationsHandover::find($data['operations_handover_id']))
@@ -71,6 +95,7 @@
                                 <aside class="my-3 rounded-xl border border-orange-300/30 p-3 text-sm"><strong>From approved handover · OPS-{{ $linkedHandover->id }}</strong><p>Handover meeting: {{ $linkedHandover->meeting_held_at?->format('d M Y H:i') ?? 'Awaiting recorded date' }} · HOD approved: {{ $linkedHandover->handover_approved_at?->format('d M Y H:i') ?? 'Review required' }}</p><p>Client Relations setup deadline: {{ $linkedHandover->setup_due_at?->format('d M Y H:i') ?? 'To be confirmed' }} · Operations HOD setup commitment: {{ $linkedHandover->agreed_setup_due_at?->format('d M Y H:i') ?? 'Needs agreement' }}</p><p>Execution completion requested: {{ $linkedHandover->execution_due_at?->format('d M Y H:i') ?? 'To be confirmed' }} · Operations HOD commitment: {{ $linkedHandover->agreed_execution_due_at?->format('d M Y H:i') ?? 'Needs agreement' }}</p>@if($data['handover_review_required']??false)<p class="text-amber-200">Handover revised · both teams and HOD must reconfirm.</p>@endif<a class="ops-button" href="{{ route('portal.operations.handovers.index',['handover'=>$linkedHandover->id]) }}">Open signed handover & timeline</a></aside>
                             @endif
                         @endif
+                        @if($kind==='activation')<p class="br-help">Reporting week: {{ $entry->period_start->format('d M Y') }} · Record owner: {{ $staff->firstWhere('id',$entry->owner_id)?->name ?? 'Unassigned' }}</p>@include('portal.operations.collaborator-badges',['people'=>$staff->whereIn('id',$data['collaborator_ids']??[])])@endif
                         @include('portal.operations.report-fields', ['detailFields' => array_intersect_key($data, $safeFields($kind)) + $derived + ['project' => $entry->project, 'source_reference' => $data['import_source'] ?? null, 'duration_as_reported' => $data['duration_as_reported'] ?? null, 'source_serial' => $data['source_serial'] ?? null, 'evidence_link' => $modules && $member ? $entry->evidence_url : null]])
                         @if($kind==='activation')
                             @php($sharedExecution=app(\App\Services\ExecutionPlan::class)->forActivation($entry))
@@ -91,7 +116,7 @@
                 </tr>
                 </tbody>
             @empty
-                <tbody><tr><td class="br-empty-cell" colspan="{{ 6 + count($columns) }}">No published {{ strtolower($labels[$kind]) }} in this view.</td></tr></tbody>
+                <tbody><tr><td class="br-empty-cell" colspan="{{ $columnCount }}">No published {{ strtolower($labels[$kind]) }} in this view.</td></tr></tbody>
             @endforelse
         </table>
     </div>

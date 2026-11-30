@@ -25,6 +25,16 @@ class OperationsActivationTransferTest extends TestCase {
   $this->get($dash)->assertOk()->assertSee('Workbook launch');$this->assertDatabaseCount('performance_registers',1);
   $this->get(route('portal.operations.activation-transfers.index',['transfer'=>$transfer->id]))->assertOk()->assertSee('1 / 1 rows approved');
  }
+ public function test_requested_tracker_headers_import_and_export_every_field_after_approval():void {
+  $staff=$this->person();$hod=$this->person('manager');$columns=app(\App\Services\OperationsActivationImport::class)->trackerColumns();
+  $expected=['Brand','Client','Location','Outlet','Activation / Project','Start Date','End Date','Duration (Days)','Project Lead','Report Shared','Report Pending','Status','Remarks'];$this->assertSame($expected,array_values($columns));
+  $values=['Dove','Client A','Accra','Mall','Requested headers launch','27/11/2026','28/11/2026',2,'Salisu Ibrahim','No','Final report','Ongoing','Review requested'];
+  $this->actingAs($staff)->post(route('portal.operations.activation-transfers.preview'),['file'=>$this->workbook([$expected,$values]),'week'=>'2026-11-23','date_format'=>'d/m/Y'])->assertSessionHasNoErrors();$t=OperationsDataTransfer::sole();$this->assertSame([],$t->payload['unmapped']);$this->assertSame('Salisu Ibrahim',$t->payload['rows'][0]['data']['source_project_lead']);$this->assertSame($staff->id,$t->payload['rows'][0]['owner_id']);
+  $this->post(route('portal.operations.activation-transfers.submit',$t),['revision'=>1])->assertSessionHasNoErrors();$entry=OperationsReportSubmission::sole();$this->assertDatabaseCount('performance_registers',0);
+  $this->actingAs($hod)->post(route('portal.operations.reporting.review',$entry),['revision'=>1,'decision'=>'approve'])->assertSessionHasNoErrors();$row=PerformanceRegister::sole();$this->assertSame('Final report',$row->data['report_pending']);$this->assertSame('No',$row->data['report_shared']);
+  $html=$this->get(route('dashboard',['weekly_department'=>'operations_projects','ops_tab'=>'projects','report_date'=>'2026-11-23']))->assertOk()->getContent();$dom=new \DOMDocument;@$dom->loadHTML($html);$xp=new \DOMXPath($dom);$headers=[];foreach($xp->query('//*[@id="ops-table-activation"]//thead/tr/th') as $th)$headers[]=trim(str_replace('↕','',$th->textContent));$this->assertSame($expected,$headers);$this->assertStringContainsString('Requested headers launch',$html);
+  $this->post(route('portal.operations.activation-transfers.export'),['format'=>'xlsx','columns'=>array_keys($columns),'report_date'=>'2026-11-23'])->assertSessionHasNoErrors();$export=OperationsDataTransfer::where('type','export')->sole();$this->assertSame($expected,$export->payload['headings']);$this->assertEquals(2,$export->payload['rows'][0][7]);$this->assertSame('Final report',$export->payload['rows'][0][10]);
+ }
  public function test_manager_imports_also_require_hod_review_and_invalid_files_never_partially_submit():void {
   $u=$this->person('manager');$this->actingAs($u);
   $this->post(route('portal.operations.activation-transfers.preview'),['file'=>$this->workbook([['Activation','Start date'],['Bad row','31/02/2026']]),'week'=>'2026-11-23','date_format'=>'d/m/Y'])->assertSessionHasErrors('file');$this->assertDatabaseCount('operations_data_transfers',0);

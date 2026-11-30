@@ -42,6 +42,11 @@ class OperationsTableQuery
             $field=$f['sort'];$direction=$f['direction']??'asc';
             if($key==='movements'&&in_array($field,['asset_name','brand']))$query->orderBy(Asset::select($field==='asset_name'?'name':'brand')->whereColumn('assets.id','asset_warehouse_requests.asset_id'),$direction);
             elseif(in_array($field,['owner_id','requested_by','custodian_id']))$query->orderBy(User::select('name')->whereColumn('users.id',$query->getModel()->qualifyColumn($field)),$direction);
+            elseif($key==='activation'&&$field==='data->duration_days'){
+                $grammar=$query->getQuery()->getGrammar();$start=$grammar->wrap($query->getModel()->qualifyColumn('data->starts_on'));$end=$grammar->wrap($query->getModel()->qualifyColumn('data->ends_on'));$reported=$grammar->wrap($query->getModel()->qualifyColumn($field));
+                $duration=$query->getConnection()->getDriverName()==='sqlite'?'julianday('.$end.')-julianday('.$start.')+1':'DATEDIFF('.$end.','.$start.')+1';
+                $query->orderByRaw('CASE WHEN '.$start.' IS NOT NULL AND '.$end.' IS NOT NULL THEN '.$duration.' ELSE CAST('.$reported.' AS DECIMAL(20,4)) END '.$direction);
+            }
             else{$numeric=in_array($field,['requested_quantity'])||in_array(OperationsReporting::fields($key,false)[substr($field,6)]??'', ['number','money']);$wrapped=$query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($field));$query->orderByRaw(($numeric?'CAST('.$wrapped.' AS DECIMAL(20,4))':$wrapped).' '.$direction);}
         }
         return $query;
