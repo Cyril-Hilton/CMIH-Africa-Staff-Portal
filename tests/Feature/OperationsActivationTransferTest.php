@@ -25,6 +25,30 @@ class OperationsActivationTransferTest extends TestCase {
   $this->get($dash)->assertOk()->assertSee('Workbook launch');$this->assertDatabaseCount('performance_registers',1);
   $this->get(route('portal.operations.activation-transfers.index',['transfer'=>$transfer->id]))->assertOk()->assertSee('1 / 1 rows approved');
  }
+ public function test_common_excel_date_representations_are_parsed_without_guessing_numeric_order():void {
+  $staff=$this->person();$parser=app(\App\Services\OperationsActivationImport::class);
+  foreach(['30/11/2026','30/11/26','30-11-2026','30.11.2026','30 Nov 2026','30-Nov-26','November 30, 2026','30th November 2026','2026-11-30','2026-11-30T09:30:00Z','2026-11-30 09:30:00'] as $date){
+   $file=$this->workbook([['Activation / Project','Start Date'],['Date check',$date]]);
+   $result=$parser->parse($file->getRealPath(),'xlsx',$staff,'2026-11-30');$this->assertSame('2026-11-30',$result['rows'][0]['data']['starts_on'],$date);
+  }
+  foreach([['1/2/26','d/m/Y','2026-02-01'],['1/2/26','m/d/Y','2026-01-02'],['11/30/2026','m/d/Y','2026-11-30'],['46356.5','d/m/Y','2026-11-30']] as [$date,$format,$expected]){
+   $file=$this->workbook([['Activation','Start Date'],['Date check',$date]]);$this->assertSame($expected,$parser->parse($file->getRealPath(),'xlsx',$staff,'2026-11-30',$format)['rows'][0]['data']['starts_on']);
+  }
+ }
+ public function test_invalid_dates_identify_the_exact_row_column_and_value_without_creating_a_preview():void {
+  $this->actingAs($this->person());
+  foreach(['31/02/2026','11/30/2026','30 Novemberish 2026','TBC'] as $date){
+   $this->post(route('portal.operations.activation-transfers.preview'),['file'=>$this->workbook([['Activation','End Date'],['Invalid date check',$date]]),'week'=>'2026-11-30','date_format'=>'d/m/Y'])->assertSessionHasErrors(['file'=>'Row 2: End Date "'.$date.'" is not a valid date. Use YYYY-MM-DD, a date such as 30 Nov 2026, or day/month/year. For numeric dates, check the workbook date-format selection.']);
+   $this->assertDatabaseCount('operations_data_transfers',0);
+  }
+ }
+ public function test_excel_1904_calendar_is_scoped_to_each_workbook():void {
+  $staff=$this->person();$parser=app(\App\Services\OperationsActivationImport::class);$file=$this->workbook([['Activation','Start Date'],['Date check',1]]);
+  $zip=new \ZipArchive;$zip->open($file->getRealPath());$xml=$zip->getFromName('xl/workbook.xml');$zip->addFromString('xl/workbook.xml',str_replace('<sheets>','<workbookPr date1904="1"/><sheets>',$xml));$zip->close();
+  $this->assertSame('1904-01-02',$parser->parse($file->getRealPath(),'xlsx',$staff,'2026-11-30')['rows'][0]['data']['starts_on']);
+  $csv=tempnam(sys_get_temp_dir(),'ops-date');file_put_contents($csv,"Activation,Start Date\nDate check,1\n");
+  try{$this->assertSame('1900-01-01',$parser->parse($csv,'csv',$staff,'2026-11-30')['rows'][0]['data']['starts_on']);}finally{unlink($csv);}
+ }
  public function test_requested_tracker_headers_import_and_export_every_field_after_approval():void {
   $staff=$this->person();$hod=$this->person('manager');$columns=app(\App\Services\OperationsActivationImport::class)->trackerColumns();
   $expected=['Brand','Client','Location','Outlet','Activation / Project','Start Date','End Date','Duration (Days)','Project Lead','Report Shared','Report Pending','Status','Remarks'];$this->assertSame($expected,array_values($columns));
