@@ -14,6 +14,7 @@
             @endif
             @include('portal.partials.leave-handover', ['handover' => $leave])
         @endif
+        @if($canReadReview)@include('portal.partials.leave-decision-history')@endif
         @if($isApplicant)
             <a class="inline-block underline" href="{{ route('portal.leaves', ['leave_focus' => $leave->id]) }}#my-leave-requests">Open this request in My Leave History</a>
         @endif

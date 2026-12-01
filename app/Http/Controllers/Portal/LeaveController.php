@@ -13,6 +13,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -26,8 +28,10 @@ class LeaveController extends Controller
     {
         $user = $request->user();
 
+        $ledger=app(\App\Services\LeaveAccountability::class)->ledger($request);
+
         // User's own leaves history
-        $myLeaves = LeaveApplication::with(['lineManager', 'coveringStaff', 'delegateLineManager'])
+        $myLeaves = LeaveApplication::with(['lineManager', 'coveringStaff', 'delegateLineManager','accountabilityEvents.actor'])
             ->where('user_id', $user->id)
             ->when($request->integer('leave_focus') > 0, fn ($query) => $query->whereKey($request->integer('leave_focus')))
             ->latest()
@@ -73,7 +77,7 @@ class LeaveController extends Controller
 
         // Pending Approvals query based on routing matrix
         $pendingApprovalsQuery = LeaveApplication::with(['user', 'coveringStaff', 'lineManager', 'delegateLineManager'])
-            ->whereIn('status', ['pending_manager', 'pending_cvo', 'pending_hr']);
+            ->where('user_id','!=',$user->id)->whereIn('status', ['pending_manager', 'pending_cvo', 'pending_hr']);
 
         if ($user->access_role === 'super_admin') {
             // Super Admin gets all pending requests
@@ -122,7 +126,7 @@ class LeaveController extends Controller
             'colleagues',
             'managers',
             'pendingApprovals',
-            'leaveSummary','coverHandovers','passOutStaff','passOuts'
+            'leaveSummary','coverHandovers','passOutStaff','passOuts','ledger'
         ));
     }
 
@@ -145,7 +149,7 @@ class LeaveController extends Controller
             'pending_hr' => $this->isLeaveFinalApprover($user),
             default => false,
         };
-        $leave->loadMissing(['user', 'lineManager', 'coveringStaff', 'delegateLineManager']);
+        $leave->loadMissing(['user', 'lineManager', 'coveringStaff', 'delegateLineManager','accountabilityEvents.actor']);
 
         return response()->view('portal.leave-request', compact('leave', 'user', 'isApplicant', 'canReadReview', 'canReview'))->header('Cache-Control', 'private, no-store');
     }
@@ -181,7 +185,7 @@ class LeaveController extends Controller
 
         $rules['line_manager_id'] = [
             $requiresLineManager ? 'required' : 'nullable',
-            'exists:users,id',
+            $activeInternalStaffRule,
             'different:covering_staff_id',
             'not_in:' . $user->id,
         ];
@@ -205,6 +209,9 @@ class LeaveController extends Controller
         }
 
         $handover = $this->handoverValues($request);
+        $leave = DB::transaction(function()use($user,$validated,$handover,$status,$isLineManagerApplicant){
+        $applicant=User::lockForUpdate()->findOrFail($user->id);
+        app(\App\Services\LeaveAccountability::class)->checkAvailability($applicant,$validated['start_date'],$validated['end_date']);
         $leave = LeaveApplication::create([
             ...$handover,
             'user_id' => $user->id,
@@ -218,6 +225,10 @@ class LeaveController extends Controller
             'comments' => $validated['comments'] ?? null,
         ]);
 
+        app(\App\Services\LeaveAccountability::class)->record($leave,$user,'submitted',[]);
+        return $leave;
+        },3);
+
         $this->notifyLeaveApprovalNeeded($leave);
         $this->notifyLeaveCoverSelected($leave);
 
@@ -229,6 +240,23 @@ class LeaveController extends Controller
      */
     public function approve(Request $request, LeaveApplication $leave): RedirectResponse
     {
+        return DB::transaction(function()use($request,$leave){
+            $applicant=User::lockForUpdate()->findOrFail($leave->user_id);
+            $row=LeaveApplication::lockForUpdate()->findOrFail($leave->id);
+            $before=app(\App\Services\LeaveAccountability::class)->snapshot($row);
+            $before['balance']=$applicant->leave_balance;
+            $response=$this->approveLocked($request,$row);
+            $row->refresh();
+            if($before['updated_at']!==$row->getRawOriginal('updated_at') || $before['status']!==$row->status || ($before['handover_revision']??null)!==$row->handover_revision){
+                app(\App\Services\LeaveAccountability::class)->record($row,$request->user(),'approved_stage',$before,$request->input('rejection_comments'));
+            }
+            return $response;
+        },3);
+    }
+
+    protected function approveLocked(Request $request, LeaveApplication $leave): RedirectResponse
+    {
+        if((int)$leave->user_id===(int)$request->user()->id)return back()->withErrors(['leave'=>'You cannot review your own leave request.']);
         $approver = $request->user();
         $designatedLmId = (int) $leave->line_manager_id;
         $isLineManagerOrDelegate = ($designatedLmId > 0 && (int) $approver->id === $designatedLmId)
@@ -265,6 +293,23 @@ class LeaveController extends Controller
      */
     public function reject(Request $request, LeaveApplication $leave): RedirectResponse
     {
+        return DB::transaction(function()use($request,$leave){
+            $applicant=User::lockForUpdate()->findOrFail($leave->user_id);
+            $row=LeaveApplication::lockForUpdate()->findOrFail($leave->id);
+            $before=app(\App\Services\LeaveAccountability::class)->snapshot($row);
+            $before['balance']=$applicant->leave_balance;
+            $response=$this->rejectLocked($request,$row);
+            $row->refresh();
+            if($before['updated_at']!==$row->getRawOriginal('updated_at') || $before['status']!==$row->status || ($before['handover_revision']??null)!==$row->handover_revision){
+                app(\App\Services\LeaveAccountability::class)->record($row,$request->user(),'rejected',$before,$request->input('rejection_comments'));
+            }
+            return $response;
+        },3);
+    }
+
+    protected function rejectLocked(Request $request, LeaveApplication $leave): RedirectResponse
+    {
+        if((int)$leave->user_id===(int)$request->user()->id)return back()->withErrors(['leave'=>'You cannot review your own leave request.']);
         if (! in_array($leave->status, $this->reviewableLeaveStatuses(), true)) {
             return back()->withErrors([
                 'leave' => 'This leave request is already finalized and can no longer be rejected. Ask the staff member to submit a new request if more changes are needed.',
@@ -291,9 +336,10 @@ class LeaveController extends Controller
             return back()->withErrors(['leave' => 'You are not authorized to reject this request.']);
         }
 
+        $request->validate(['rejection_comments'=>'required|string|min:5|max:2000']);
         $leave->update([
             'status' => 'rejected',
-            'comments' => $request->input('rejection_comments') ? 'Rejected: ' . $request->input('rejection_comments') : $leave->comments,
+            'comments' => $leave->comments,
         ]);
         $this->notifyLeaveApplicantStatus($leave->fresh(), 'Rejected', $request->input('rejection_comments'));
 
@@ -305,18 +351,22 @@ class LeaveController extends Controller
      */
     protected function finalizeApproval(LeaveApplication $leave): void
     {
+        $applicant=User::lockForUpdate()->findOrFail($leave->user_id);
+        app(\App\Services\LeaveAccountability::class)->checkAvailability($applicant,$leave->start_date,$leave->end_date,$leave->id);
         $leave->update(['status' => 'approved']);
 
         $start = Carbon::parse($leave->start_date);
         $end = Carbon::parse($leave->end_date);
         $days = LeaveApplication::workingDaysBetween($start, $end);
 
-        $leave->user->decrement('leave_balance', $days);
+        $applicant->decrement('leave_balance', $days);
 
         if ($leave->coveringStaff && $leave->coveringStaff->notificationEmail()) {
             try {
-                Mail::to($leave->coveringStaff->notificationEmail())
-                    ->send(new LeaveCoverNotificationMail($leave));
+                DB::afterCommit(function()use($leave){
+                    try{Mail::to($leave->coveringStaff->notificationEmail())->send(new LeaveCoverNotificationMail($leave));}
+                    catch(\Throwable $e){Log::warning('Leave cover email dispatch failed',['leave_id'=>$leave->id,'exception'=>get_class($e)]);}
+                });
             } catch (\Exception $e) {
                 Log::error('Leave cover email dispatch failed: ' . $e->getMessage());
             }
@@ -345,6 +395,23 @@ class LeaveController extends Controller
      */
     public function returnForCorrection(Request $request, LeaveApplication $leave): RedirectResponse
     {
+        return DB::transaction(function()use($request,$leave){
+            $applicant=User::lockForUpdate()->findOrFail($leave->user_id);
+            $row=LeaveApplication::lockForUpdate()->findOrFail($leave->id);
+            $before=app(\App\Services\LeaveAccountability::class)->snapshot($row);
+            $before['balance']=$applicant->leave_balance;
+            $response=$this->returnForCorrectionLocked($request,$row);
+            $row->refresh();
+            if($before['updated_at']!==$row->getRawOriginal('updated_at') || $before['status']!==$row->status || ($before['handover_revision']??null)!==$row->handover_revision){
+                app(\App\Services\LeaveAccountability::class)->record($row,$request->user(),'returned_for_correction',$before,$request->input('rejection_comments'));
+            }
+            return $response;
+        },3);
+    }
+
+    protected function returnForCorrectionLocked(Request $request, LeaveApplication $leave): RedirectResponse
+    {
+        if((int)$leave->user_id===(int)$request->user()->id)return back()->withErrors(['leave'=>'You cannot review your own leave request.']);
         if (! in_array($leave->status, $this->reviewableLeaveStatuses(), true)) {
             return back()->withErrors([
                 'leave' => 'This leave request is already finalized and can no longer be returned for correction. Ask the staff member to submit a new request if more changes are needed.',
@@ -371,10 +438,11 @@ class LeaveController extends Controller
             return back()->withErrors(['leave' => 'You are not authorized to return this request.']);
         }
 
-        $reason = $request->input('rejection_comments') ?: 'No correction notes provided.';
+        $request->validate(['rejection_comments'=>'required|string|min:5|max:2000']);
+        $reason = $request->input('rejection_comments');
         $leave->update([
             'status' => 'returned_for_correction',
-            'comments' => 'Returned for Correction: ' . $reason,
+            'comments' => $leave->comments,
         ]);
         $this->notifyLeaveApplicantStatus($leave->fresh(), 'Returned for Correction', $reason);
 
@@ -385,6 +453,22 @@ class LeaveController extends Controller
      * Resubmit corrected leave application.
      */
     public function resubmit(Request $request, LeaveApplication $leave): RedirectResponse
+    {
+        return DB::transaction(function()use($request,$leave){
+            $applicant=User::lockForUpdate()->findOrFail($leave->user_id);
+            $row=LeaveApplication::lockForUpdate()->findOrFail($leave->id);
+            $before=app(\App\Services\LeaveAccountability::class)->snapshot($row);
+            $before['balance']=$applicant->leave_balance;
+            $response=$this->resubmitLocked($request,$row);
+            $row->refresh();
+            if($before['updated_at']!==$row->getRawOriginal('updated_at') || $before['status']!==$row->status || ($before['handover_revision']??null)!==$row->handover_revision){
+                app(\App\Services\LeaveAccountability::class)->record($row,$request->user(),'resubmitted',$before,$request->input('rejection_comments'));
+            }
+            return $response;
+        },3);
+    }
+
+    protected function resubmitLocked(Request $request, LeaveApplication $leave): RedirectResponse
     {
         $user = $request->user();
         if ((int) $leave->user_id !== (int) $user->id) {
@@ -424,7 +508,7 @@ class LeaveController extends Controller
 
         $rules['line_manager_id'] = [
             $requiresLineManager ? 'required' : 'nullable',
-            'exists:users,id',
+            $activeInternalStaffRule,
             'different:covering_staff_id',
             'not_in:' . $user->id,
         ];
@@ -445,6 +529,7 @@ class LeaveController extends Controller
 
         $status = ! empty($validated['line_manager_id']) ? 'pending_manager' : 'pending_hr';
 
+        app(\App\Services\LeaveAccountability::class)->checkAvailability(User::findOrFail($user->id),$validated['start_date'],$validated['end_date'],$leave->id);
         $handover = $this->handoverValues($request,$leave);
         $leave->update([
             ...$handover,
@@ -551,8 +636,10 @@ class LeaveController extends Controller
         return back()->with('status','Handover receipt recorded. Leave approval remains a separate decision.');
     }
 
-    protected function notifyLeaveCoverSelected(LeaveApplication $leave): void
+    protected function notifyLeaveCoverSelected(LeaveApplication $leave, bool $afterCommit=false): void
     {
+        if(!$afterCommit && DB::transactionLevel()>0){DB::afterCommit(fn()=> $this->notifyLeaveCoverSelected($leave->fresh(),true));return;}
+
         $leave->loadMissing(['user', 'coveringStaff']);
 
         if (! $leave->covering_staff_id || $leave->covering_staff_id === $leave->user_id) {
@@ -570,8 +657,10 @@ class LeaveController extends Controller
         );
     }
 
-    protected function notifyLeaveApplicantStatus(LeaveApplication $leave, string $statusLabel, ?string $note = null): void
+    protected function notifyLeaveApplicantStatus(LeaveApplication $leave, string $statusLabel, ?string $note = null, bool $afterCommit=false): void
     {
+        if(!$afterCommit && DB::transactionLevel()>0){DB::afterCommit(fn()=> $this->notifyLeaveApplicantStatus($leave->fresh(), $statusLabel, $note,true));return;}
+
         $leave->loadMissing(['user', 'lineManager', 'coveringStaff']);
 
         if (! $leave->user) {
@@ -601,8 +690,10 @@ class LeaveController extends Controller
         }
     }
 
-    protected function notifyLeaveApprovalNeeded(LeaveApplication $leave): void
+    protected function notifyLeaveApprovalNeeded(LeaveApplication $leave, bool $afterCommit=false): void
     {
+        if(!$afterCommit && DB::transactionLevel()>0){DB::afterCommit(fn()=> $this->notifyLeaveApprovalNeeded($leave->fresh(),true));return;}
+
         $leave->loadMissing(['user', 'lineManager', 'coveringStaff']);
 
         $approverIds = match ($leave->status) {
@@ -615,6 +706,11 @@ class LeaveController extends Controller
         if ($approverIds === null) {
             return;
         }
+
+        if($leave->status==='pending_manager' && $leave->lineManager?->activeLeaveDelegation()?->delegate_line_manager_id){
+            $approverIds[]=(int)$leave->lineManager->activeLeaveDelegation()->delegate_line_manager_id;
+        }
+        $approverIds=array_values(array_diff(array_unique($approverIds),[$leave->user_id]));
 
         $notificationTitle = 'Leave Approval Needed';
         $notificationMessage = "{$leave->user->name} submitted a {$leave->leave_type} leave request that needs approval.";

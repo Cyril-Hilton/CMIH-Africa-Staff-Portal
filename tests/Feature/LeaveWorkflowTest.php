@@ -111,7 +111,7 @@ class LeaveWorkflowTest extends TestCase
         $this->assertDatabaseHas('leave_applications', [
             'id' => $leave->id,
             'status' => 'returned_for_correction',
-            'comments' => 'Returned for Correction: Please add a clearer handover note.',
+            'comments' => 'Please review this request.',
         ]);
     }
 

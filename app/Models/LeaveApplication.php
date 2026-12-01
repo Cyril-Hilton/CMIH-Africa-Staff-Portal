@@ -53,6 +53,16 @@ class LeaveApplication extends Model
         return $this->belongsTo(User::class, 'delegate_line_manager_id');
     }
 
+    public function accountabilityEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(PerformanceEvent::class,'entity_id')->where('entity_type','leave_application')->orderBy('id');
+    }
+
+    public function latestReviewNote(): ?string
+    {
+        return $this->accountabilityEvents->whereIn('action',['rejected','returned_for_correction'])->last()?->reason;
+    }
+
     public function workingDays(): int
     {
         return self::workingDaysBetween($this->start_date, $this->end_date);

@@ -54,15 +54,15 @@
                 <div class="absolute top-0 right-0 p-4 opacity-10 text-2xl">
                     <x-ui-icon name="calendar" />
                 </div>
-                <p class="text-xs uppercase tracking-[0.2em] text-brand-ash">Total Leave Entitlement</p>
+                <p class="text-xs uppercase tracking-[0.2em] text-brand-ash">Balance + Recorded Approved Days</p>
                 <p class="mt-3 text-4xl font-semibold text-brand-white">{{ $leaveSummary['total_entitlement'] }} Days</p>
-                <p class="text-xs text-brand-ash mt-2">Based on current balance and approved leave</p>
+                <p class="text-xs text-brand-ash mt-2">Recorded history only; not an annual entitlement allocation</p>
             </div>
 
             <div class="glass-panel rounded-2xl p-6 border border-brand-white/10 bg-brand-white/5 relative overflow-hidden">
-                <p class="text-xs uppercase tracking-[0.2em] text-brand-ash">Approved / Taken</p>
+                <p class="text-xs uppercase tracking-[0.2em] text-brand-ash">Approved Working Days</p>
                 <p class="mt-3 text-4xl font-semibold text-brand-white">{{ $leaveSummary['approved_days'] }} Days</p>
-                <p class="text-xs text-brand-ash mt-2">Final-approved working days deducted from balance</p>
+                <p class="text-xs text-brand-ash mt-2">Includes future approved leave; weekdays excluding Saturday and Sunday</p>
             </div>
 
             <div class="glass-panel rounded-2xl p-6 border border-brand-white/10 bg-brand-white/5 relative overflow-hidden">
@@ -130,6 +130,7 @@
             </div>
         @endif
 
+        @include('portal.partials.leave-staff-ledger')
         <div class="space-y-6">
             <!-- Leave Application Form -->
             <div class="glass-panel rounded-2xl p-6 border border-brand-white/10 bg-brand-white/5">
@@ -220,7 +221,7 @@
 
             <!-- Historical Requests List -->
             <div class="glass-panel rounded-2xl p-6 border border-brand-white/10 bg-brand-white/5">
-                <h3 class="text-lg font-semibold text-brand-white mb-4"><x-ui-icon name="file" /> Leave History & Ledgers</h3>
+                <h3 class="text-lg font-semibold text-brand-white mb-4"><x-ui-icon name="file" /> My Leave History</h3>
                 <div class="overflow-x-auto">
                     <table id="my-leave-requests" class="w-full min-w-[820px] text-left text-sm text-brand-white/70">
                         <thead class="text-xs uppercase tracking-[0.2em] text-brand-ash border-b border-brand-white/10">
@@ -237,14 +238,14 @@
                             @forelse($myLeaves as $leave)
                                 <tr class="border-b border-brand-white/5 hover:bg-brand-white/5 transition-colors">
                                     <td class="py-4 text-xs whitespace-nowrap">
-                                        {{ $leave->created_at?->format('M d, Y') ?? 'N/A' }}<br>
+                                        <a class="underline" href="{{ route('portal.leaves.show',$leave) }}">#{{ $leave->id }} · {{ $leave->created_at?->format('M d, Y') ?? 'N/A' }}</a><br>
                                         <span class="text-[10px] text-brand-ash">{{ $leave->created_at?->format('h:i A') }}</span>
                                     </td>
                                     <td class="py-4 text-brand-white font-medium capitalize">
                                         {{ $leave->leave_type }}
-                                        @if($leave->status === 'returned_for_correction' && $leave->comments)
+                                        @if($leave->status === 'returned_for_correction' && ($leave->latestReviewNote() || $leave->comments))
                                             <div class="text-[10px] text-cyan-400 mt-1 font-semibold border-l border-cyan-500/30 pl-2">
-                                                Correction reason: "{{ str_replace('Returned for Correction: ', '', $leave->comments) }}"
+                                                Correction reason: "{{ $leave->latestReviewNote() ?: str_replace('Returned for Correction: ', '', $leave->comments) }}"
                                             </div>
                                         @endif
                                     </td>
@@ -290,7 +291,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-12 text-center text-sm text-brand-white/50">No leave requests submitted yet.</td>
+                                    <td colspan="6" class="py-12 text-center text-sm text-brand-white/50">You have no leave requests in this personal view. Staff records, where authorised, are in the ledger below.</td>
                                 </tr>
                             @endforelse
                         </tbody>
