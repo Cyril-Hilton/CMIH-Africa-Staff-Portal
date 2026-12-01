@@ -25,6 +25,19 @@ class OperationsReportingWorkspaceTest extends TestCase
         $this->travelTo(now()->setDate(2026, 11, 14)->setTime(12, 0));
     }
 
+    public function test_future_activation_approval_opens_its_reporting_week_and_separates_pending_from_total_counts(): void
+    {
+        $staff=$this->person();$manager=$this->person('manager');
+        foreach(['First future activation','Second future activation'] as $title)$this->actingAs($staff)->post(route('portal.operations.reporting.save'),['kind'=>'activation','title'=>$title,'week'=>'2026-12-14','status'=>'planned'])->assertSessionHasNoErrors();
+        $entry=OperationsReportSubmission::first();$review=route('portal.operations.reporting.review',$entry);
+        $response=$this->actingAs($manager)->from(route('dashboard',['weekly_department'=>'operations_projects','ops_tab'=>'projects','report_date'=>'2026-11-30']))->post($review,['revision'=>1,'decision'=>'approve'])->assertSessionHasNoErrors();
+        $target=$response->headers->get('Location');$this->assertStringContainsString('report_date=2026-12-14',$target);$this->assertStringContainsString('ops_review_state=published',$target);
+        $this->get($target)->assertOk()->assertSee('1 awaiting review')->assertSee('1 published')->assertSee('2 total entries')->assertSee('View published entry in table')->assertSee('View overview for this week')->assertSee('First future activation');
+        $this->get(route('dashboard',['weekly_department'=>'operations_projects','ops_tab'=>'projects','report_date'=>'2026-12-14']))->assertOk()->assertSee('First future activation')->assertDontSee('Second future activation');
+        $this->get(route('dashboard',['weekly_department'=>'operations_projects','ops_tab'=>'projects','report_date'=>'2026-11-30']))->assertOk()->assertDontSee('First future activation');
+        $this->post($review,['revision'=>1,'decision'=>'approve'])->assertSessionHasNoErrors();$this->assertDatabaseCount('performance_registers',1);
+    }
+
     public function test_retired_master_project_fields_and_saved_history_remain_in_the_database_only(): void
     {
         $manager=$this->person('manager');
@@ -166,7 +179,7 @@ class OperationsReportingWorkspaceTest extends TestCase
         $url = route('portal.operations.reporting.review', $entry);
         $this->actingAs($manager)->post($url, ['revision'=>1,'decision'=>'approve'])->assertRedirect()->assertSessionHasNoErrors();
         $this->post($url, ['revision'=>1,'decision'=>'approve'])->assertRedirect()->assertSessionHasNoErrors()
-            ->assertSessionHas('status', 'This report is already published. Approval confirmed.');
+            ->assertSessionHas('status', 'Approval already saved. Published for 09 Nov 2026 – 15 Nov 2026.');
         $this->assertDatabaseCount('performance_registers', 1);
         $this->assertSame(1, \App\Models\PerformanceEvent::where('entity_type','operations_submission')->where('action','approve')->count());
         $this->assertSame(2, $entry->fresh()->revision);

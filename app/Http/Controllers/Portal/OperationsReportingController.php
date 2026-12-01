@@ -263,8 +263,15 @@ class OperationsReportingController extends Controller
             PerformanceWorkflow::notify($entry->submitted_by, "ops-result:{$entry->id}:{$entry->revision}", $entry->state === 'published' ? 'Operations report published' : 'Operations corrections requested', 'Open the submission to see the decision.', route('portal.operations', ['ops_review' => $entry->id]).'#operations-reviews');
         });
 
-        return back()->with('status', $alreadyPublished ? 'This report is already published. Approval confirmed.'
-            : ($input['decision'] === 'approve' ? 'Report published.' : 'Report returned with correction notes.'));
+        if($input['decision']==='approve'){
+            $entry=$submission->fresh();
+            $route=parse_url((string)$request->headers->get('referer'),PHP_URL_PATH)==='/dashboard'?'dashboard':'portal.operations';
+            $week=Carbon::parse($entry->payload['period_start']);
+            return redirect()->route($route,['weekly_department'=>OperationsReporting::DEPARTMENT,'ops_tab'=>collect(config('operations_tracker.groups'))->search(fn($kinds)=>in_array($entry->kind,$kinds,true))?:'weekly','ops_review'=>$entry->id,'ops_review_state'=>'published','report_period'=>'week','report_date'=>$week->toDateString()])->withFragment('operations-reviews')
+                ->with('operations_published_submission',$entry->id)
+                ->with('status',($alreadyPublished?'Approval already saved. ':'Approval saved. ').'Published for '.$week->format('d M Y').' – '.Carbon::parse($entry->payload['period_end'])->format('d M Y').'.');
+        }
+        return back()->with('status','Report returned with correction notes.');
     }
 
     private function retainHandoverIdentity(array $payload, ?PerformanceRegister $source): array

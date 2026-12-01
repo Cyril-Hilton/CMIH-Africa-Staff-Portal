@@ -13,8 +13,12 @@
             @empty<p class="br-help">No signed handovers awaiting HOD action.</p>@endforelse
         </section>
     @endif
+    <p class="br-status" role="status">{{ $reviewCounts['pending'] ?? 0 }} awaiting review · {{ $reviewCounts['published'] ?? 0 }} published · {{ $reviewCounts['returned'] ?? 0 }} returned · {{ array_sum($reviewCounts) }} total entries. The total includes published entries and does not decrease when work is approved.</p>
+    @if(session('operations_published_submission') && (int)request('ops_review')===(int)session('operations_published_submission'))
+        <div class="br-status" role="status"><strong>{{ session('status') }}</strong><p>The table and overview are now set to this entry's reporting week.</p><div class="br-actions mt-3"><a class="ops-button ops-primary" href="{{ $workspaceUrl(['ops_review'=>null,'ops_review_state'=>null]) }}">View published entry in table</a><a class="ops-button" href="{{ $workspaceUrl(['ops_tab'=>'overview','ops_review'=>null,'ops_review_state'=>null]) }}">View overview for this week</a><a class="ops-button" href="{{ $workspaceUrl(['ops_review'=>0,'ops_review_state'=>'pending']) }}">Review remaining pending entries</a></div></div>
+    @endif
     <nav class="br-actions my-3" aria-label="Filter submission reviews">
-        @foreach(['pending'=>'Pending Review','returned'=>'Returned for Correction','published'=>'Published','all'=>'All Entries'] as $state=>$label)
+        @foreach(['pending'=>'Pending Review','returned'=>'Returned for Correction','published'=>'Published','all'=>'All Entries · Total'] as $state=>$label)
             <a class="ops-button" href="{{ $workspaceUrl(['ops_review'=>0,'ops_review_state'=>$state]) }}" @if($reviewState === $state) aria-current="page" @endif>
                 {{ $label }} · {{ $state === 'all' ? array_sum($reviewCounts) : ($reviewCounts[$state] ?? 0) }}
             </a>
