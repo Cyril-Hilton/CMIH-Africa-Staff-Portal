@@ -54,6 +54,11 @@ class OperationsReporting
         return $private ? $fields : array_diff_key($fields, array_flip(config('operations_tracker.private_fields')));
     }
 
+    public static function entryFields(string $kind, bool $private): array
+    {
+        return array_diff_key(self::fields($kind,$private),array_flip(config('operations_tracker.hidden_entry_fields.'.$kind,[])));
+    }
+
     public static function version(PerformanceRegister $record): string
     {
         return hash('sha256', json_encode($record->getAttributes(), JSON_THROW_ON_ERROR));
@@ -262,12 +267,12 @@ class OperationsReporting
             ? PerformanceRegister::whereIn('id', $submissions->pluck('register_id')->filter())->get()->keyBy('id')
             : collect();
         $edit = $member && isset($filters['ops_edit'])
-            ? (clone $approved)->whereIn('kind', array_keys(self::schemas()))->where(fn (Builder $q) => $q->whereNull('data->import_undated')->orWhere('data->import_undated', false))->when(! $manager, fn (Builder $q) => $q->where(fn (Builder $person) => $person->where('owner_id', $user->id)->orWhere('submitted_by', $user->id)))->findOrFail($filters['ops_edit'])
+            ? (clone $approved)->whereIn('kind', array_keys(self::schemas()))->when(! $manager, fn (Builder $q) => $q->where(fn (Builder $person) => $person->where('owner_id', $user->id)->orWhere('submitted_by', $user->id)))->findOrFail($filters['ops_edit'])
             : null;
         $newKind = $member ? ($filters['ops_add'] ?? null) : null;
         $campaignOptions = $member && ($newKind === 'activation' || $edit?->kind === 'activation' || $submissions?->contains('kind', 'activation'))
             ? Campaign::orderBy('name')->get(['id','name']) : collect();
-        $showEditor = $newKind || $edit || ($submissions && $submissions->contains(fn ($entry) => ($manager && $entry->state === 'pending') || ($entry->submitted_by === $user->id && $entry->state === 'returned')));
+        $showEditor = $newKind || $edit || ($submissions && $submissions->contains(fn ($entry) => ($manager && $entry->state === 'pending') || ($entry->submitted_by === $user->id && in_array($entry->state,['pending','returned'],true))));
         $collaborationStaff = $showEditor ? User::internalStaff()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'department']) : collect();
         $reviewCollaborators = $submissions ? User::internalStaff()->whereIn('id', $submissions->flatMap(fn ($entry) => $entry->payload['data']['collaborator_ids'] ?? [])->unique())->get(['id', 'name']) : collect();
 

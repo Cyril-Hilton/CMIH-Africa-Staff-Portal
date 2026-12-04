@@ -8,11 +8,6 @@
             'activation_reports_shared' => 'Activation Reports Shared',
             'deployed_quantity' => 'POSM Units Deployed',
         ],
-        'follow-up' => [
-            'overdue_returns' => 'Overdue POSM Returns',
-            'pending_procurements' => 'Procurements Still Open',
-            'overdue_fabrications' => 'Overdue Fabrication Deliveries',
-        ],
     ];
 @endphp
 <section class="ops-metrics" aria-label="Approved period activity">

@@ -11,9 +11,9 @@
         <p class="br-note">Stock and warehouse locations are current. Select Issue &amp; Return History to see movements in the reporting period.</p>
         <div class="br-table-wrap" tabindex="0" role="region" aria-label="Current warehouse inventory">
             <table class="br-table ops-table">
-                <thead><tr><th>Asset</th><th>Code</th><th>Brand / Category</th><th>On Hand</th><th>Warehouse Location</th><th>Recorded Location</th><th>Custodian</th><th>Status</th></tr></thead>
+                <thead><tr><th>Asset</th><th>Code</th><th>Brand / Category</th><th>On Hand</th><th>Warehouse Location</th><th>Recorded Location</th><th>Custodian</th><th>Status</th>@if(auth()->user()->canEditWarehouseAssets())<th>Actions</th>@endif</tr></thead>
                 <tbody>@forelse($inventory as $asset)
-                    <tr><td>{{ $asset->name }}</td><td>{{ $asset->assetTagOrCode }}</td><td>{{ $asset->brand ?? '—' }} / {{ $asset->category ?? '—' }}</td><td>{{ $asset->warehouse_quantity ?? '—' }}</td><td>{{ $asset->warehouse_location ?? '—' }}</td><td>{{ $asset->location ?? '—' }}</td><td>{{ $asset->assignee?->name ?? '—' }}</td><td><span class="br-badge" data-ops-status="{{ \Illuminate\Support\Str::slug($asset->status ?? '', '_') }}">{{ $asset->status ?? '—' }}</span></td></tr>
+                    <tr><td>{{ $asset->name }}</td><td>{{ $asset->assetTagOrCode }}</td><td>{{ $asset->brand ?? '—' }} / {{ $asset->category ?? '—' }}</td><td>{{ $asset->warehouse_quantity ?? '—' }}</td><td>{{ $asset->warehouse_location ?? '—' }}</td><td>{{ $asset->location ?? '—' }}</td><td>{{ $asset->assignee?->name ?? '—' }}</td><td><span class="br-badge" data-ops-status="{{ \Illuminate\Support\Str::slug($asset->status ?? '', '_') }}">{{ $asset->status ?? '—' }}</span></td>@if(auth()->user()->canEditWarehouseAssets())<td><a class="ops-button" href="{{ route('portal.assets.edit',$asset) }}">Edit Asset</a></td>@endif</tr>
                 @empty<tr><td class="br-empty-cell" colspan="8">No assets match this search.</td></tr>@endforelse</tbody>
             </table>
         </div>

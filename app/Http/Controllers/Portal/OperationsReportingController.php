@@ -91,9 +91,6 @@ class OperationsReportingController extends Controller
             $data['warehouse_assets'] = app(\App\Services\OperationsAssetRequests::class)->validate($input['warehouse_assets'] ?? []);
         }
 
-        if ($input['kind'] === 'activation') {
-            $data['execution_controls'] = [];
-        }
         if ($input['kind'] === 'activation' && ! empty($input['execution_sections'])) {
             $plans = [];
             foreach (array_unique($input['execution_sections']) as $section) {
@@ -118,18 +115,22 @@ class OperationsReportingController extends Controller
                 }
             }
         }
+        if($input['kind']==='activation'){
+            $data['activation_status']=['planned'=>'Upcoming','in_progress'=>'Ongoing','completed'=>'Completed','on_hold'=>'On Hold','cancelled'=>'Cancelled'][$input['status']]??null;
+            $input['project']=$input['project']??$input['title'];
+            if(!empty($data['starts_on'])&&!empty($data['ends_on']))$data['duration_days']=(int)Carbon::parse($data['starts_on'])->diffInDays(Carbon::parse($data['ends_on']))+1;
+        }
         $entry = DB::transaction(function () use ($input, $data, $actor, $manager, $includePrivate, $moduleEntry) {
             $entry = empty($input['submission']) ? new OperationsReportSubmission : OperationsReportSubmission::lockForUpdate()->findOrFail($input['submission']);
             $managerCorrection = $entry->exists && $manager && $entry->state === 'pending';
             if ($entry->exists) {
                 abort_unless(($managerCorrection || $entry->submitted_by === $actor->id) && $entry->kind === $input['kind'], 403);
-                abort_unless(($managerCorrection || $entry->state === 'returned') && $entry->revision === (int) $input['revision'], 409);
+                abort_unless(($managerCorrection || in_array($entry->state,['pending','returned'],true)) && $entry->revision === (int) $input['revision'], 409);
             }
             $sourceId = $entry->exists ? $entry->register_id : ($input['source'] ?? null);
             $source = $sourceId ? PerformanceRegister::whereIn('department', User::departmentAliases(OperationsReporting::DEPARTMENT))
                 ->where('kind', $input['kind'])->whereNotNull('approved_at')->lockForUpdate()->findOrFail($sourceId) : null;
             if ($source) {
-                abort_if(($source->data['import_undated'] ?? false) === true, 422, 'This undated workbook record is retained as source history.');
                 abort_unless($manager || $source->owner_id === $actor->id || $source->submitted_by === $actor->id, 403);
                 abort_unless(hash_equals(OperationsReporting::version($source), $input['source_version'] ?? $entry->source_version ?? ''), 409, 'This report changed. Open the published row and start a fresh correction.');
             }
@@ -176,8 +177,9 @@ class OperationsReportingController extends Controller
                 'period_end' => $source?->period_end?->toDateString() ?? ($entry->payload['period_end'] ?? $week->copy()->endOfWeek()->toDateString()),
                 'status' => $input['status'],
                 'evidence_url' => $moduleEntry ? ($input['evidence_url'] ?? null) : ($entry->payload['evidence_url'] ?? $source?->evidence_url),
-                'data' => $data + array_diff_key(($entry->payload['data'] ?? []) + ($source?->data ?? []), OperationsReporting::fields($input['kind'], $includePrivate), ['campaign_id' => true]),
+                'data' => $data + array_diff_key(($entry->payload['data'] ?? []) + ($source?->data ?? []), array_fill_keys(array_keys($data), true), ['campaign_id' => true]),
             ];
+            if($input['kind']==='posm_deployment'&&!empty($data['deployed_on']))$payload['data']['import_undated']=false;
             $payload = $this->retainHandoverIdentity($payload, $source);
             if (! empty($input['owner_id'])) {
                 unset($payload['data']['import_no_owner']);
@@ -299,9 +301,11 @@ class OperationsReportingController extends Controller
             'submitted_by' => $entry->submitted_by,
         ]);
         $before = $register->exists ? $register->getAttributes() : [];
+        $previousExecution = $source?->data['execution_controls'] ?? null;
+        $previousExecutionRevision = $source?->data['execution_revision'] ?? null;
         $payload = $this->retainHandoverIdentity($entry->payload, $source);
         $register->fill($payload + ['approved_by' => $actor->id, 'approved_at' => now()])->save();
-        if ($register->kind === 'activation') {
+        if ($register->kind === 'activation' && (!$source || ($register->data['execution_controls']??null)!==$previousExecution || ($register->data['execution_revision']??null)!==$previousExecutionRevision)) {
             app(\App\Services\ExecutionPlan::class)->publishActivation($register, $actor);
         }
         app(\App\Services\OperationsAssetRequests::class)->sync($register, $actor);

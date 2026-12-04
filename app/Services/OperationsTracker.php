@@ -37,9 +37,9 @@ class OperationsTracker
                 throw ValidationException::withMessages(['data.returned_quantity' => 'A partial return must be greater than zero and less than the deployed quantity.']);
             }
         }
-        foreach (['asset_code', 'quantity', 'deployed_on'] as $field) {
+        foreach (['quantity', 'deployed_on'] as $field) {
             if ($kind === 'posm_deployment' && (! isset($data[$field]) || $data[$field] === '' || ($field === 'quantity' && $data[$field] <= 0))) {
-                throw ValidationException::withMessages(['data.'.$field => 'A deployment needs an asset code, positive quantity and deployment date.']);
+                throw ValidationException::withMessages(['data.'.$field => 'A deployment needs a positive quantity and deployment date.']);
             }
         }
     }

@@ -56,7 +56,7 @@ class ExecutionSourceConnectionsTest extends TestCase
             'compliance' => ['owner_id' => $staff->id, 'due_at' => '2026-11-20 08:00', 'checks' => ['contract' => ['response' => 'yes', 'evidence' => 'Signed contract reference']]],
             'tasks' => ['rows' => [['description' => 'Install original stand', 'owner_id' => $staff->id, 'due_at' => '2026-11-20 12:00']]],
         ]];
-        $this->actingAs($staff)->get(route('portal.operations', ['ops_add' => 'activation']))->assertOk()->assertSee('name="execution[schedule][staff_required]"', false)->assertSee('name="execution[compliance][checks][contract][response]"', false)->assertDontSee('name="data[planned_assets]"', false)->assertDontSee('name="data[starts_on]"', false);
+        $this->actingAs($staff)->get(route('portal.operations', ['ops_add' => 'activation']))->assertOk()->assertDontSee('name="execution[schedule][staff_required]"', false)->assertDontSee('name="execution[compliance][checks][contract][response]"', false)->assertDontSee('name="data[planned_assets]"', false)->assertSee('name="data[starts_on]"', false);
         $this->post(route('portal.operations.reporting.save'), $payload)->assertSessionHasNoErrors();
         $submission = OperationsReportSubmission::sole();
         $this->assertDatabaseCount('performance_registers', 0);
@@ -90,7 +90,7 @@ class ExecutionSourceConnectionsTest extends TestCase
         $this->actingAs($executive)->get(route('dashboard', ['exec_view' => 'calendar', 'exec_date' => '2026-11-19']))->assertOk()->assertSee('Approved leave')->assertDontSee('PRIVATE REASON FOR ABSENCE');
         $this->actingAs($staff)->get(route('portal.executive.controls.show', $control))->assertOk()->assertSee('Original venue');
         $this->get(route('portal.operations', ['ops_tab' => 'projects', 'ops_subtab' => 'activation']))->assertOk()->assertSee('View shared execution commitments');
-        $this->get(route('portal.operations', ['ops_edit' => $record->id]))->assertOk()->assertSee('name="execution_revision" value="1"', false);
+        $this->get(route('portal.operations', ['ops_edit' => $record->id]))->assertOk()->assertDontSee('name="execution_revision"', false);
     }
 
     public function test_approved_absence_is_context_and_afternoon_passout_does_not_block_the_morning(): void
@@ -135,7 +135,7 @@ class ExecutionSourceConnectionsTest extends TestCase
         $this->actingAs($executive)->post(route('portal.executive.controls.save', $p), ['section' => 'schedule', 'revision' => 1, 'reason' => 'Operations HOD commitment', 'data' => ['starts_at' => '2026-11-21 09:00', 'ends_at' => '2026-11-21 18:00']])->assertSessionHasNoErrors();
         $this->actingAs($staff)->get(route('portal.operations', ['ops_add' => 'activation', 'ops_project' => $p->id]))->assertForbidden();
         $ops = $this->person();
-        $this->actingAs($ops)->get(route('portal.operations', ['ops_add' => 'activation', 'ops_project' => $p->id]))->assertOk()->assertSee('name="execution_revision" value="2"', false)->assertSee('One connected project')->assertSee('2026-11-21T09:00');
+        $this->actingAs($ops)->get(route('portal.operations', ['ops_add' => 'activation', 'ops_project' => $p->id]))->assertOk()->assertDontSee('name="execution_revision"', false)->assertSee('name="crm_project_id"', false)->assertSee('One connected project');
     }
 
     public function test_exact_task_links_reuse_finance_statuses_without_making_revenue(): void

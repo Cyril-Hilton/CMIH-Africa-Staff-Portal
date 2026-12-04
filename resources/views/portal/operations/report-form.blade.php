@@ -19,6 +19,9 @@
     $selectedOwner = (int) $previous('owner_id', $payload['owner_id'] ?? $formRecord?->owner_id ?? auth()->id());
     $selectedStatus = $previous('status', $payload['status'] ?? $formRecord?->status ?? 'planned');
 @endphp
+@if($formKind === 'activation')
+@include('portal.operations.activation-form')
+@else
 @if(!auth()->user()->isSupervisionOnly() && !\App\Models\Attendance::where('user_id',auth()->id())->whereDate('clock_in_at',today())->exists())
 <aside class="br-correction mb-4" role="note"><strong>Clock in before submitting this report.</strong><p>The report is saved only after you submit it successfully. Keep this form open while you clock in.</p><a class="ops-button" href="{{ route('dashboard') }}#clock-in-form" target="_blank" rel="noopener">Open Clock In in another tab</a></aside>
 @endif
@@ -89,7 +92,7 @@
                 @endforeach
             </select>
         </label>
-    @else
+    @elseif($formKind !== 'posm_deployment')
         <label>Related activation <small>(optional)</small>
             <select name="activation_id">
                 <option value="">No linked activation</option>
@@ -99,7 +102,7 @@
             </select>
         </label>
     @endif
-    @if(in_array($formKind,['activation','project','team_allocation']))
+    @if($formKind === 'project')
     <fieldset class="ops-narrative rounded-xl border border-sky-300/30 p-4">
         <legend class="px-2 font-semibold">Warehouse assets · checklist & quantities</legend>
         <p class="br-help">Select the actual inventory items needed. Publishing this report queues requests for warehouse review. Stock and custody change only after issue. The report owner is the project custodian.</p>
@@ -143,3 +146,5 @@
     @endforeach
     <div class="br-actions ops-narrative"><button type="submit" class="ops-button ops-primary">{{ $manager ? 'Publish Report' : ($submission ? 'Resubmit for Review' : 'Submit for Review') }}</button></div>
 </form>
+
+@endif

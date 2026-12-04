@@ -12,7 +12,7 @@
     $queryKeys = ['ops_tables', 'ops_tab', 'ops_owner', 'ops_q', 'ops_sort', 'ops_direction', 'ops_status', 'ops_rows', 'ops_warehouse'];
     $queryKeys=array_merge($queryKeys,\App\Services\AssetTableFilters::keys());
     $editStatus = fn ($status) => $states[$status] ?? \Illuminate\Support\Str::headline($status ?: 'not recorded');
-    $safeFields = fn ($kind) => \App\Services\OperationsReporting::fields($kind, $manager && $modules);
+    $safeFields = fn ($kind) => \App\Services\OperationsReporting::entryFields($kind, $manager && $modules);
 @endphp
 <section class="brands-reports ops-reporting" @if($modules) id="operations-reporting" @endif data-operations-reporting data-no-loader data-no-silent data-existing-confirmation aria-label="Operations and Projects reports">
     <header class="br-heading">

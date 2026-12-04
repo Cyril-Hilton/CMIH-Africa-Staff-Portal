@@ -52,7 +52,7 @@
                 </aside>
             @endif
             @if(filled($entry->review_note))<p class="br-correction">{{ $entry->review_note }}</p>@endif
-            @if($entry->state === 'returned' && $entry->submitted_by === auth()->id())
+            @if(in_array($entry->state,['pending','returned'],true) && $entry->submitted_by === auth()->id() && !$manager)
                 @include('portal.operations.report-form', ['formKind' => $entry->kind, 'formRecord' => null, 'formSubmission' => $entry])
             @else
                 @include('portal.operations.report-fields', ['detailFields' => array_intersect_key($entry->payload['data'], $safeFields($entry->kind)) + ['client' => $entry->payload['client'], 'project' => $entry->payload['project'], 'status' => $editStatus($entry->payload['status'])]])

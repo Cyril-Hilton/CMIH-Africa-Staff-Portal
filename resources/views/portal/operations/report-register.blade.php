@@ -4,8 +4,8 @@
     $columns = match ($kind) {
         'project' => ['brand', 'project_status', 'rag_status'],
         'activation' => ['brand', 'location', 'starts_on', 'ends_on', 'report_shared'],
-        'posm_deployment' => ['asset_code', 'quantity', 'location', 'current_location', 'expected_return_on', 'return_status'],
-        'team_allocation' => ['outlet', 'location', 'setup_on', 'activation_dates_as_reported', 'client_service', 'technical_support', 'handyman', 'transport'],
+        'posm_deployment' => ['asset_name', 'brand', 'quantity', 'location', 'condition_before', 'deployment_status'],
+        'team_allocation' => ['outlet', 'location', 'setup_on', 'activation_dates_as_reported', 'client_service', 'technical_support', 'handyman', 'transport', 'rest_day'],
         'fabrication' => ['quantity', 'vendor', 'artwork_shared', 'starts_on', 'due_on', 'delivered_on'],
         'procurement' => ['item_service', 'supplier', 'quantity', 'required_on', 'delivery_status'],
         'client_approval' => ['item_for_approval', 'approval_status', 'next_follow_up_on'],
@@ -53,7 +53,7 @@
                     $derived = $tracker->derived($kind, $data);
                     $campaignId = (int) ($data['campaign_id'] ?? 0);
                     $linked = $kind === 'activation' ? $linkedMovements->filter(fn ($movement) => $movement->operations_activation_id === $entry->id || ($campaignId && $movement->campaign_id === $campaignId && ! $movement->operations_activation_id)) : collect();
-                    $canEdit = empty($undated) && $member && ($manager || $entry->owner_id === auth()->id() || $entry->submitted_by === auth()->id());
+                    $canEdit = $member && ($manager || $entry->owner_id === auth()->id() || $entry->submitted_by === auth()->id());
                     $status = $editStatus($entry->status);
                 @endphp
                 <tbody x-data="{ expanded: false }">
@@ -61,16 +61,16 @@
                     @if($kind==='activation')
                         @foreach($activationColumns as $field=>$label)
                             @php
-                             $cell=match($field){'title'=>$entry->title,'client'=>$entry->client,'duration_days'=>$derived['duration_days']??null,'source_project_lead'=>$data['source_project_lead']??$data['project_in_charge']??$staff->firstWhere('id',$entry->owner_id)?->name,'report_shared'=>$data['report_shared']??$data['report_shared_on']??(isset($data['import_report_shared'])?($data['import_report_shared']?'Yes':'No'):null),'status'=>$data['activation_status']??$status,default=>$data[$field]??null};
+                             $cell=match($field){'title'=>$entry->title,'client'=>$entry->client,'duration_days'=>$derived['duration_days']??null,'source_project_lead'=>$data['source_project_lead']??$data['project_in_charge']??$staff->firstWhere('id',$entry->owner_id)?->name,'report_shared'=>$data['report_shared']??$data['report_shared_on']??(isset($data['import_report_shared'])?($data['import_report_shared']?'Yes':'No'):null),'status'=>['planned'=>'Pending','in_progress'=>'In progress','completed'=>'Complete'][$entry->status]??($data['activation_status']??$status),default=>$data[$field]??null};
                             @endphp
                             <td @class(['br-rich-cell'=>$field==='remarks'])>
-                             @if($field==='title')<button type="button" class="ops-expand" @click="expanded = !expanded" :aria-expanded="expanded.toString()" aria-controls="ops-register-{{ $entry->id }}"><span aria-hidden="true" x-text="expanded ? '−' : '+'">+</span> {{ $cell }}</button>
+                             @if($field==='title')<button type="button" class="ops-expand" @click="expanded = !expanded" :aria-expanded="expanded.toString()" aria-controls="ops-register-{{ $entry->id }}"><span aria-hidden="true" x-text="expanded ? '−' : '+'">+</span> {{ $cell }}</button>@if($canEdit)<a class="ops-button" href="{{ $workspaceUrl(['ops_edit'=>$entry->id]) }}" aria-label="Edit {{ $entry->title }}">Edit</a>@endif
                              @elseif(in_array($field,['starts_on','ends_on'])&&$cell){{ \Illuminate\Support\Carbon::parse($cell)->format('d M Y') }}
                              @else{{ filled($cell)?strip_tags((string)$cell):'—' }}@endif
                             </td>
                         @endforeach
                     @else
-                    <td class="ops-title"><button type="button" class="ops-expand" @click="expanded = !expanded" :aria-expanded="expanded.toString()" aria-controls="ops-register-{{ $entry->id }}"><span aria-hidden="true" x-text="expanded ? '−' : '+'">+</span> {{ $canonicalProject?->project_name ?? $entry->title }}</button>@if($canonicalProject && $entry->title!==$canonicalProject->project_name)<small>Activation / work: {{ $entry->title }}</small>@endif</td>
+                    <td class="ops-title"><button type="button" class="ops-expand" @click="expanded = !expanded" :aria-expanded="expanded.toString()" aria-controls="ops-register-{{ $entry->id }}"><span aria-hidden="true" x-text="expanded ? '−' : '+'">+</span> {{ $canonicalProject?->project_name ?? $entry->title }}</button>@if($canEdit)<a class="ops-button" href="{{ $workspaceUrl(['ops_edit'=>$entry->id]) }}" aria-label="Edit {{ $entry->title }}">Edit</a>@endif @if($canonicalProject && $entry->title!==$canonicalProject->project_name)<small>Activation / work: {{ $entry->title }}</small>@endif</td>
                     <td>{{ $canonicalProject?->client_name ?? ($entry->client ?: '—') }}</td>
                     <td>@include('portal.operations.collaborator-badges', ['people' => $staff->whereIn('id', $data['collaborator_ids'] ?? [])])</td>
                     <td>{{ $data['project_in_charge'] ?? $data['source_project_lead'] ?? (empty($data['import_no_owner']) ? $staff->firstWhere('id', $entry->owner_id)?->name : null) ?? '—' }}</td>

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 class OperationsActivationImport {
  private bool $dates1904=false;
- public function trackerColumns():array{return ['brand'=>'Brand','client'=>'Client','location'=>'Location','outlet'=>'Outlet','title'=>'Activation / Project','starts_on'=>'Start Date','ends_on'=>'End Date','duration_days'=>'Duration (Days)','source_project_lead'=>'Project Lead','report_shared'=>'Report Shared','report_pending'=>'Report Pending','status'=>'Status','remarks'=>'Remarks'];}
+ public function trackerColumns():array{return ['brand'=>'Brand','client'=>'Client','location'=>'Location','outlet'=>'Outlet','title'=>'Activation / Project','starts_on'=>'Start Date','ends_on'=>'End Date','duration_days'=>'Duration (Days)','source_project_lead'=>'Project Lead','report_shared'=>'Report Shared','status'=>'Status','remarks'=>'Remarks'];}
  public function columns():array{return $this->trackerColumns()+['project'=>'Project','owner'=>'Record owner','week'=>'Reporting week']+collect(OperationsReporting::fields('activation',false))->mapWithKeys(fn($type,$key)=>[$key=>str($key)->headline()->toString()])->all();}
  public function parse(string $path,string $extension,User $actor,string $week,string $dateFormat='d/m/Y'):array {
   $this->dates1904=false;
@@ -18,7 +18,7 @@ class OperationsActivationImport {
   $aliases+=['activation'=>'title','activity'=>'title','activation name'=>'title','name'=>'title','project lead'=>'source_project_lead','activation project'=>'title','duration days'=>'duration_days','duration day'=>'duration_days','report shared'=>'report_shared','report pending'=>'report_pending','account lead'=>'owner','owner id'=>'owner','period start'=>'week','week start'=>'week','reporting period'=>'week','activation date'=>'starts_on','start date'=>'starts_on','end date'=>'ends_on','activation status'=>'activation_status'];
   $mapped=array_map(fn($h)=>$aliases[$normal($h)]??null,$headers);if(!in_array('title',$mapped,true))throw ValidationException::withMessages(['file'=>'Include an Activation, Activation Name or Activity column. Download the template for supported headings.']);
   $known=array_filter($mapped);if(count($known)!==count(array_unique($known)))throw ValidationException::withMessages(['file'=>'Two columns map to the same field. Keep one column for each field.']);
-  $people=User::internalStaff()->where('status','active')->whereIn('department',User::departmentAliases('operations_projects'))->get();$rows=[];$errors=[];$number=1;$schema=OperationsReporting::fields('activation',false);
+  $people=User::internalStaff()->where('status','active')->whereIn('department',User::departmentAliases('operations_projects'))->get();$rows=[];$errors=[];$number=1;$schema=OperationsReporting::fields('activation',false)+['report_pending'=>'text'];
   $defaultWeek=Carbon::parse($week)->startOfWeek();
   while(($cells=fgetcsv($handle,0,',','"',''))!==false){$number++;if(!array_filter($cells,fn($v)=>trim((string)$v)!==''))continue;if(count($rows)>=500)throw ValidationException::withMessages(['file'=>'Import at most 500 rows per workbook.']);
    $raw=[];foreach($mapped as $i=>$key)if($key)$raw[$key]=trim((string)($cells[$i]??''));
@@ -29,7 +29,7 @@ class OperationsActivationImport {
     foreach($schema as $key=>$type){if(isset($data[$key])&&in_array($type,['number','money'])){if(!is_numeric($data[$key])||$data[$key]<0||$data[$key]>99999999999999)throw new \RuntimeException(str($key)->headline().' must be a non-negative number.');$data[$key]=(float)$data[$key];}}
     foreach(config('operations_tracker.options') as $key=>$options)if(isset($data[$key])&&in_array($key,array_keys($schema))){$match=collect($options)->first(fn($v)=>strtolower($v)===strtolower($data[$key]));if(!$match)throw new \RuntimeException('Invalid '.str($key)->headline().'.');$data[$key]=$match;}
     if(isset($data['starts_on'],$data['ends_on'])&&$data['ends_on']<$data['starts_on'])throw new \RuntimeException('End date precedes start date.');
-    $state=strtolower(($raw['status']??'')?:'planned');$state=['upcoming'=>'planned','ongoing'=>'in_progress','in progress'=>'in_progress','on hold'=>'on_hold'][$state]??$state;if(!array_key_exists($state,OperationsReporting::STATUSES))throw new \RuntimeException('Invalid status.');
+    $state=strtolower(($raw['status']??'')?:'planned');$state=['upcoming'=>'planned','ongoing'=>'in_progress','in progress'=>'in_progress','on hold'=>'on_hold','complete'=>'completed','pending'=>'planned'][$state]??$state;if(!array_key_exists($state,OperationsReporting::STATUSES))throw new \RuntimeException('Invalid status.');
     if(isset($data['duration_days'])&&floor($data['duration_days'])!=$data['duration_days'])throw new \RuntimeException('Duration must be a whole number of days.');
     if(isset($data['starts_on'],$data['ends_on'],$data['duration_days'])&&(int)$data['duration_days']!==(int)Carbon::parse($data['starts_on'])->diffInDays(Carbon::parse($data['ends_on']))+1)throw new \RuntimeException('Duration does not match the inclusive start and end dates.');
     if(!isset($data['activation_status'])){$label=['planned'=>'Upcoming','in_progress'=>'Ongoing','completed'=>'Completed','on_hold'=>'On Hold','cancelled'=>'Cancelled'][$state]??null;if($label)$data['activation_status']=$label;}

@@ -19,9 +19,13 @@ return [
     ],
     'retired_kinds' => ['project', 'supplier', 'production', 'milestone', 'client_approval', 'project_report', 'risk_issue', 'risk'],
     'retired_project_fields' => ['completed_on', 'rework_count', 'complaints', 'quality_issues', 'supporting_team', 'ends_on', 'due_on', 'project_stage', 'progress_percent', 'action_due_on', 'is_activation', 'outlet', 'primary_requirement'],
+    'hidden_entry_fields' => [
+        'posm_deployment'=>['category','asset_code','returned_quantity','expected_return_on','returned_on','condition_after','return_status','current_location','source_project_lead'],
+        'team_allocation'=>['setup_completed_on','source_serial'],
+    ],
     'private_fields' => ['budget', 'actual_cost', 'revenue', 'cost_to_completion', 'cost', 'contact_person', 'payment_status', 'exposure'],
     'tables' => [
-        'team_allocation' => ['outlet' => 'text', 'location' => 'text', 'client_service' => 'text', 'project_in_charge' => 'text', 'setup_on' => 'date', 'setup_completed_on' => 'date', 'setup_date_as_reported' => 'text', 'activation_dates_as_reported' => 'text', 'technical_support' => 'text', 'handyman' => 'text', 'transport' => 'text', 'source_serial' => 'text'],
+        'team_allocation' => ['outlet' => 'text', 'location' => 'text', 'client_service' => 'text', 'project_in_charge' => 'text', 'setup_on' => 'date', 'setup_date_as_reported' => 'text', 'activation_dates_as_reported' => 'text', 'technical_support' => 'text', 'handyman' => 'text', 'transport' => 'text', 'rest_day' => 'text', 'setup_completed_on'=>'date', 'source_serial'=>'text'],
         'fabrication' => ['brand' => 'text', 'location' => 'text', 'project_manager' => 'text', 'prepared_on' => 'date', 'description' => 'text', 'dimensions' => 'text', 'materials' => 'text', 'quantity' => 'number', 'source_project_lead' => 'text', 'vendor' => 'text', 'artwork_shared' => 'text', 'produced_in' => 'text', 'starts_on' => 'date', 'due_on' => 'date', 'delivered_on' => 'date', 'remarks' => 'text', 'source_serial' => 'text'],
         'activation' => ['brand' => 'text', 'location' => 'text', 'outlet' => 'text', 'starts_on' => 'date', 'ends_on' => 'date', 'report_shared_on' => 'date', 'report_shared' => 'text', 'report_pending' => 'text', 'duration_days' => 'number', 'activation_status' => 'text', 'source_project_lead' => 'text', 'client_service' => 'text', 'target_measure' => 'text', 'target_quantity' => 'number', 'actual_quantity' => 'number', 'planned_assets' => 'text', 'vendors' => 'text', 'challenges' => 'text', 'risks' => 'text', 'remarks' => 'text'],
         'posm_deployment' => ['brand' => 'text', 'category' => 'text', 'asset_name' => 'text', 'asset_code' => 'text', 'quantity' => 'number', 'returned_quantity' => 'number', 'location' => 'text', 'outlet' => 'text', 'deployed_on' => 'date', 'expected_return_on' => 'date', 'returned_on' => 'date', 'deployed_by' => 'text', 'received_by' => 'text', 'condition_before' => 'text', 'condition_after' => 'text', 'deployment_status' => 'text', 'return_status' => 'text', 'current_location' => 'text', 'source_project_lead' => 'text', 'remarks' => 'text'],
@@ -34,6 +38,7 @@ return [
     ],
     'project_fields' => ['planned_assets' => 'text', 'brand' => 'text', 'supporting_team' => 'text', 'location' => 'text', 'starts_on' => 'date', 'ends_on' => 'date', 'due_on' => 'date', 'project_stage' => 'text', 'project_status' => 'text', 'progress_percent' => 'number', 'rag_status' => 'text', 'key_issue' => 'text', 'action_required' => 'text', 'action_due_on' => 'date', 'action_owner' => 'text', 'is_activation' => 'text', 'outlet' => 'text', 'primary_requirement' => 'text', 'team_handyman_requirement' => 'text', 'travel_required' => 'text', 'asset_readiness' => 'text', 'readiness_status' => 'text'],
     'options' => [
+        'report_shared' => ['Yes', 'No'],
         'activation_status' => ['Upcoming', 'Ongoing', 'Completed', 'On Hold', 'Cancelled'],
         'rag_status' => ['Green', 'Amber', 'Red'],
 
@@ -46,7 +51,7 @@ return [
         'delivery_status' => ['Pending', 'Partially Delivered', 'Delivered', 'Delayed'],
         'deployment_status' => ['Planned', 'Deployed', 'Cancelled'],
         'return_status' => ['Pending', 'Partially Returned', 'Returned', 'Not Required'],
-        'condition_before' => ['Excellent', 'Good', 'Fair', 'Damaged', 'Missing'],
+        'condition_before' => ['New', 'Refurbished', 'Good'],
         'condition_after' => ['Excellent', 'Good', 'Fair', 'Damaged', 'Missing'],
         'performance' => ['Excellent', 'Good', 'Average', 'Poor'],
         'payment_status' => ['Not Due', 'Pending', 'Partially Paid', 'Paid', 'Overdue'],
