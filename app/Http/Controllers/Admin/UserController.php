@@ -116,7 +116,7 @@ class UserController extends Controller
 
         $permissions = array_values(array_filter($validated['permissions'] ?? [], 'is_string'));
         if (! $actor->isSuperAdmin()) {
-            $executivePermissions = [User::EXECUTIVE_ACTIVITY_PERMISSION, User::HR_FINANCE_AUDIT_PERMISSION];
+            $executivePermissions = [User::EXECUTIVE_ACTIVITY_PERMISSION, User::HR_FINANCE_AUDIT_PERMISSION, User::OPERATIONS_REPORTING_APPROVAL_PERMISSION];
             $permissions = array_values(array_merge(
                 array_diff($permissions, $executivePermissions),
                 array_intersect($user->permissions_matrix ?? [], $executivePermissions),

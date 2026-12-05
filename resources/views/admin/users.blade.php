@@ -457,6 +457,7 @@
                 { key: 'manage_leaves', label: 'Manage Leave Approvals' },
                 { key: 'manage_visitors', label: 'Manage Visitor Logs' },
                 @if(auth()->user()->isSuperAdmin())
+                { key: 'approve_operations_reporting', label: 'Approve & Publish Operations Dashboard Entries (Operations staff only)' },
                 { key: 'view_executive_activity', label: 'Executive Activity (read only)' },
                 { key: 'view_hr_finance_audit', label: 'HR & Finance Audit (read only)' }
                 @endif

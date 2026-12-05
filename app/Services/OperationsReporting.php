@@ -34,7 +34,8 @@ class OperationsReporting
 
     public static function manager(User $user): bool
     {
-        return self::member($user) && (PerformanceAccess::manages($user, self::DEPARTMENT) || $user->isActingForOperationsDepartmentLead());
+        return self::member($user) && (PerformanceAccess::manages($user, self::DEPARTMENT) || $user->isActingForOperationsDepartmentLead()
+            || (PerformanceAccess::department($user) === self::DEPARTMENT && in_array(User::OPERATIONS_REPORTING_APPROVAL_PERMISSION, $user->permissions_matrix ?? [], true)));
     }
 
     public static function retiredKinds(): array

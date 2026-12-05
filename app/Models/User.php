@@ -701,6 +701,8 @@ class User extends Authenticatable
             || strtolower(trim((string) $this->job_level)) === 'super_admin';
     }
 
+    public const OPERATIONS_REPORTING_APPROVAL_PERMISSION = 'approve_operations_reporting';
+
     public const EXECUTIVE_ACTIVITY_PERMISSION = 'view_executive_activity';
 
     public const HR_FINANCE_AUDIT_PERMISSION = 'view_hr_finance_audit';
