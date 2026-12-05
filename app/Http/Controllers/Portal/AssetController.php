@@ -216,6 +216,10 @@ class AssetController extends Controller
         $this->authorizeAssetManagement(request(), $asset);
 
         $staff = \App\Models\User::internalStaff()->where('status', 'active')->orderBy('name')->get();
+        if($asset->assigned_to && !$staff->contains('id',$asset->assigned_to)){
+            $assigned=\App\Models\User::find($asset->assigned_to);
+            if($assigned)$staff->push($assigned);
+        }
         return view('portal.assets-edit', compact('asset', 'staff'));
     }
 
@@ -230,7 +234,7 @@ class AssetController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'condition' => ['required', 'string', 'in:New,Excellent,Good,Fair,Poor'],
+            'condition' => ['required', 'string', Rule::in(array_filter(['New','Excellent','Good','Fair','Poor',$asset->condition]))],
             'type' => ['required', 'string', 'max:80'],
             'status' => ['required', 'string', 'max:80'],
             'assigned_to' => ['nullable', 'exists:users,id'],

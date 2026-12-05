@@ -91,7 +91,9 @@
                 <div>
                     <label class="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.2em] text-brand-white/50">Condition</label>
                     <select name="condition" class="w-full rounded-lg border border-brand-white/10 bg-brand-white/5 px-3 py-2 text-sm text-brand-white focus:border-brand-red focus:ring-1 focus:ring-brand-red">
-                        @foreach(['New', 'Excellent', 'Good', 'Fair', 'Poor'] as $option)
+                        @php($conditionOptions = array_values(array_unique(array_filter(['New','Excellent','Good','Fair','Poor',$asset->condition],fn($v)=>is_string($v)&&$v!==''))))
+                        <option value="" @selected(!filled(old('condition',$asset->condition)))>Choose condition…</option>
+                        @foreach($conditionOptions as $option)
                             <option value="{{ $option }}" @selected(old('condition', $asset->condition) === $option) class="bg-brand-black text-brand-white">{{ $option }}</option>
                         @endforeach
                     </select>
@@ -108,7 +110,9 @@
                 <div>
                     <label class="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.2em] text-brand-white/50">Availability</label>
                     <select name="status" class="w-full rounded-lg border border-brand-white/10 bg-brand-white/5 px-3 py-2 text-sm text-brand-white focus:border-brand-red focus:ring-1 focus:ring-brand-red">
-                        @foreach(['Available', 'In Use', 'Deployed', 'Pending Approval', 'Maintenance', 'In Repair', 'Under Remodel', 'Retired'] as $option)
+                        @php($statusOptions = array_values(array_unique(array_filter(['Available','In Use','Deployed','Pending Approval','Maintenance','In Repair','Under Remodel','Retired',$asset->status],fn($v)=>is_string($v)&&$v!==''))))
+                        <option value="" @selected(!filled(old('status',$asset->status)))>Choose availability…</option>
+                        @foreach($statusOptions as $option)
                             <option value="{{ $option }}" @selected(old('status', $asset->status) === $option) class="bg-brand-black text-brand-white">{{ $option }}</option>
                         @endforeach
                     </select>
@@ -125,7 +129,7 @@
                     <select name="assigned_to" class="w-full rounded-lg border border-brand-white/10 bg-brand-white/5 px-3 py-2 text-sm text-brand-white focus:border-brand-red focus:ring-1 focus:ring-brand-red">
                         <option value="" class="bg-brand-black text-brand-white/50">Unassigned</option>
                         @foreach($staff as $user)
-                            <option value="{{ $user->id }}" @selected((string) old('assigned_to', $asset->assigned_to) === (string) $user->id) class="bg-brand-black text-brand-white">{{ $user->name }}</option>
+                            <option value="{{ $user->id }}" @selected((string) old('assigned_to', $asset->assigned_to) === (string) $user->id) class="bg-brand-black text-brand-white">{{ $user->name }}{{ $user->status!=='active'?' (inactive)':'' }}</option>
                         @endforeach
                     </select>
                 </div>

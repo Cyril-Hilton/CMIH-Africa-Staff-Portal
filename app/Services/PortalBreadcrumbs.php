@@ -26,6 +26,7 @@ class PortalBreadcrumbs {
    if(ctype_digit($segment)||strlen($segment)>45){$label='Details';foreach($request->route()?->parameters()??[] as $value)if($value instanceof \Illuminate\Database\Eloquent\Model&&(string)$value->getRouteKey()===$segment){$label=$value->getAttribute('name')??$value->getAttribute('title')??$value->getAttribute('activity')??$value->getAttribute('project_name')??'Details';break;}}
    $target=null;
    if(!$last)foreach(app('router')->getRoutes() as $route){if(!in_array('GET',$route->methods(),true)||str_contains($route->uri(),'{'))continue;if('/'.trim($route->uri(),'/')===$prefix){$target=url($prefix);break;}}
+   if($segment==='assets' && ($request->route('asset') instanceof \App\Models\Asset) && $request->route('asset')->is_warehouse_tracked){$label='Warehouse Assets';$target=route('portal.assets.warehouse.index');}
    if(in_array($segment,['hr','hr-workspace','hr-dashboard'],true)){$target=route('portal.hr-workspace',$this->periodParams($request)+['hr_tab'=>HrLiveRegisters::full($request->user())?'overview':'people']);$last=false;}
    if($segment==='client-relations')$target=route('portal.crm.index');
    if(!$last&&$target===null)continue;
