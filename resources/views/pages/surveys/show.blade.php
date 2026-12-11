@@ -15,6 +15,18 @@
         <div class="relative z-10 mx-auto max-w-2xl px-6 w-full py-10">
             <div class="glass-panel rounded-3xl p-8 border border-brand-white/10 bg-brand-black/60 shadow-2xl space-y-6">
 
+                @if(data_get($survey->settings, 'staff_registration', false))
+                    <div class="flex items-center justify-center gap-3 sm:gap-5 pb-6 border-b border-brand-white/10" aria-label="Dove and Gyakie Live event partners">
+                        @foreach([[$survey->client_logo_path, $survey->client_brand_name], [$survey->client_logo_path_2, $survey->client_brand_name_2]] as $partner)
+                            @if($partner[0])
+                                @if(!$loop->first)<span class="text-2xl text-brand-white/50" aria-hidden="true">×</span>@endif
+                                <div class="min-w-0 flex-1 max-w-[180px] rounded-2xl bg-white p-4 shadow-sm" style="background:#fff;max-width:180px;min-width:0;flex:1;padding:16px;border-radius:16px">
+                                    <img src="{{ Storage::disk('public')->url($partner[0]) }}" alt="{{ $partner[1] ?? 'Event partner' }}" style="display:block;width:100%;height:76px;object-fit:contain" />
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                @else
                 {{-- ── DUAL LOGO HEADER ──────────────────────────────── --}}
                 @if($survey->cmih_logo_path || $survey->client_logo_path || $survey->client_logo_path_2)
                     <div class="flex items-center justify-between gap-4 pb-5 border-b border-brand-white/10">
@@ -53,9 +65,11 @@
                     </div>
                 @endif
 
+                @endif
+
                 {{-- ── SURVEY TITLE / DESCRIPTION ───────────────────── --}}
                 <div class="text-center space-y-3">
-                    <p class="text-xs uppercase tracking-[0.3em] text-brand-ash">Consumer Survey</p>
+                    <p class="text-xs uppercase tracking-[0.3em] text-brand-ash">{{ data_get($survey->settings, 'audience_label', 'Consumer Survey') }}</p>
                     <h1 class="text-3xl font-display text-brand-white leading-tight">{{ $survey->title }}</h1>
                     @if($survey->description)
                         <div class="text-sm text-brand-white/70 font-sans max-w-lg mx-auto">
@@ -114,6 +128,7 @@
                                     </div>
                                 </div>
 
+                                @if(!data_get($survey->settings, 'staff_registration', false))
                                 <div class="grid gap-4 sm:grid-cols-2">
                                     <div>
                                         <label for="age" class="block text-xs text-brand-white/70 mb-1">Age (Years)</label>
@@ -134,6 +149,7 @@
                                         @error('gender')<span class="text-xs text-brand-red mt-1 block">{{ $message }}</span>@enderror
                                     </div>
                                 </div>
+                                @endif
                             </div>
                         @endif
 
