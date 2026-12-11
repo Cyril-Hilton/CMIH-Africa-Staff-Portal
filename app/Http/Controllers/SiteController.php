@@ -98,7 +98,22 @@ class SiteController extends Controller
             }
         }
 
+        $companyId = data_get($survey->settings, 'company_question_id');
+        $otherCompanyId = data_get($survey->settings, 'other_company_question_id');
+        if ($companyId && $otherCompanyId) {
+            $company = $survey->questions->firstWhere('id', $companyId);
+            $rules['answers.'.$companyId] = ['required', \Illuminate\Validation\Rule::in($company?->options ?? [])];
+            $rules['answers.'.$otherCompanyId] = [
+                \Illuminate\Validation\Rule::requiredIf($request->input('answers.'.$companyId) === 'Other (state)'),
+                'nullable', 'string', 'max:150',
+            ];
+            $messages['answers.'.$otherCompanyId.'.required'] = 'Please enter your company name.';
+        }
         $request->validate($rules, $messages);
+        $answers = $request->input('answers', []);
+        if ($companyId && $otherCompanyId && ($answers[$companyId] ?? null) !== 'Other (state)') {
+            unset($answers[$otherCompanyId]);
+        }
 
         SurveyResponse::create([
             'survey_id' => $survey->id,
@@ -107,7 +122,7 @@ class SiteController extends Controller
             'phone' => !$survey->is_anonymous ? $request->input('phone') : null,
             'age' => !$survey->is_anonymous ? $request->input('age') : null,
             'gender' => !$survey->is_anonymous ? $request->input('gender') : null,
-            'answers' => $request->input('answers', []),
+            'answers' => $answers,
             'ip_address' => $request->ip(),
         ]);
 

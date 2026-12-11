@@ -85,7 +85,7 @@
                     </div>
                 @else
                     {{-- ── SURVEY FORM ───────────────────────────────── --}}
-                    <form method="POST" action="{{ route('surveys.submit', $survey->slug) }}" class="space-y-6">
+                    <form method="POST" action="{{ route('surveys.submit', $survey->slug) }}" class="space-y-6" x-data="{ company: {{ Illuminate\Support\Js::from(old('answers.'.data_get($survey->settings, 'company_question_id'), '')) }} }">
                         @csrf
 
                         @if ($errors->any())
@@ -159,16 +159,16 @@
                                 <h3 class="text-xs uppercase tracking-[0.25em] text-brand-ash font-semibold"><x-ui-icon name="clipboard" /> Survey Questions</h3>
 
                                 @foreach($survey->questions as $q)
-                                    <div class="space-y-2">
-                                        <label class="block text-sm text-brand-white font-medium">
+                                    <div class="space-y-2" @if((int)$q->id === (int)data_get($survey->settings, 'other_company_question_id')) x-show="company === 'Other (state)'" x-cloak @endif>
+                                        <label for="question-{{ $q->id }}" class="block text-sm text-brand-white font-medium">
                                             {{ $q->question_text }}
                                             @if($q->is_required)<span class="text-brand-red">*</span>@endif
                                         </label>
 
                                         {{-- Short Answer --}}
                                         @if($q->question_type === 'short_text')
-                                            <input type="text" name="answers[{{ $q->id }}]"
-                                                @if($q->is_required) required @endif
+                                            <input type="text" id="question-{{ $q->id }}" name="answers[{{ $q->id }}]"
+                                                @if((int)$q->id === (int)data_get($survey->settings, 'other_company_question_id')) :required="company === 'Other (state)'" :disabled="company !== 'Other (state)'" maxlength="150" @elseif($q->is_required) required @endif
                                                 class="w-full rounded-xl border border-brand-white/10 bg-brand-black/40 px-4 py-2.5 text-sm text-brand-white focus:border-brand-red focus:ring-0 placeholder-brand-white/15"
                                                 placeholder="Type your response..."
                                                 value="{{ old('answers.'.$q->id) }}">
@@ -185,7 +185,8 @@
 
                                         {{-- Dropdown --}}
                                         @if($q->question_type === 'dropdown')
-                                            <select name="answers[{{ $q->id }}]"
+                                            <select id="question-{{ $q->id }}" name="answers[{{ $q->id }}]"
+                                                @if((int)$q->id === (int)data_get($survey->settings, 'company_question_id')) x-model="company" @endif
                                                 @if($q->is_required) required @endif
                                                 class="w-full rounded-xl border border-brand-white/10 bg-brand-black/40 px-4 py-2.5 text-sm text-brand-white focus:border-brand-red focus:ring-0">
                                                 <option value="">-- Choose an option --</option>
