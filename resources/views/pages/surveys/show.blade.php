@@ -3,6 +3,20 @@
 @section('title', $survey->title . ' - CMIH Africa')
 @section('description', $survey->description ?? 'Please fill out this survey to attend our activation/event.')
 
+@if(data_get($survey->settings, 'share_image'))
+    @push('head')
+        <meta property="og:image" content="{{ asset(data_get($survey->settings, 'share_image')) }}">
+        <meta property="og:image:secure_url" content="{{ asset(data_get($survey->settings, 'share_image')) }}">
+        <meta property="og:image:type" content="image/jpeg">
+        <meta property="og:image:width" content="2160">
+        <meta property="og:image:height" content="2700">
+        <meta property="og:image:alt" content="Dove × Gyakie Live event flyer — 12 December 2026, 5 PM GMT, GHUD Park, Accra Mall">
+        <meta property="og:url" content="{{ route('surveys.show', $survey->slug) }}">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:image" content="{{ asset(data_get($survey->settings, 'share_image')) }}">
+    @endpush
+@endif
+
 @section('content')
     <section class="section-padding relative overflow-hidden bg-brand-black min-h-[80vh] flex items-center">
         {{-- Aurora Background --}}
