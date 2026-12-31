@@ -5,6 +5,7 @@
             <h2 class="text-3xl font-display text-brand-white">HR & Admin Workspace</h2>
         </div>
     </x-slot>
+    @include('portal.hr-reporting.office-asset-downloads')
     <style>
         .hr-module-summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.25rem 1.5rem;cursor:pointer;list-style:none;color:var(--brand-white,#fff)}
         .hr-module-summary::-webkit-details-marker{display:none}.hr-module-summary:focus-visible{outline:2px solid #ef4444;outline-offset:3px;border-radius:1rem}
