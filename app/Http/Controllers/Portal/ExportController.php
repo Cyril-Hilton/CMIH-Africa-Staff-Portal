@@ -47,7 +47,7 @@ class ExportController extends Controller
         if (strtolower($table) === 'assets' && in_array($request->input('format'), ['xlsx', 'pdf'], true)) {
             $rows = [['Asset', 'Tag / Code', 'Type', 'Brand', 'Serial Number', 'Quantity', 'Location', 'Assigned To', 'Condition', 'Status', 'Owner', 'Description']];
             foreach ($query->with('assignee')->orderBy('name')->get() as $asset) {
-                $rows[] = [$asset->name, $asset->asset_tag_or_code, $asset->type ?: $asset->category, $asset->brand, $asset->serial_number, $asset->quantity_procured ?? $asset->warehouse_quantity, $asset->location, $asset->assignee?->name, $asset->condition, $asset->status, $asset->owner, $asset->description];
+                $rows[] = [$asset->name, $asset->asset_tag_or_code, $asset->type ?: $asset->category, $asset->brand, $asset->serial_number, $asset->quantity_procured, $asset->location, $asset->assignee?->name, $asset->condition, $asset->status, $asset->owner, html_entity_decode(strip_tags(preg_replace('/<\/(p|div|li)>|<br\s*\/?\s*>/i', ' ', $asset->description ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')];
             }
             $format = $request->input('format');
             $content = app(\App\Services\PerformanceExport::class)->{$format}($rows);
