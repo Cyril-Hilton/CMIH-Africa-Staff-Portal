@@ -33,7 +33,7 @@ class ExportController extends Controller
     /**
      * Export designated model table to downloadable CSV
      */
-    public function export(Request $request, string $table): StreamedResponse
+    public function export(Request $request, string $table): StreamedResponse|\Illuminate\Http\Response
     {
         $modelClass = $this->getModelClass($table);
         if (!$modelClass) {
@@ -43,6 +43,16 @@ class ExportController extends Controller
         $user = $request->user();
         $this->authorizeExport($user, $table);
         $query = $this->scopedExportQuery($modelClass, $user, $table);
+
+        if (strtolower($table) === 'assets' && in_array($request->input('format'), ['xlsx', 'pdf'], true)) {
+            $rows = [['Asset', 'Tag / Code', 'Type', 'Brand', 'Serial Number', 'Quantity', 'Location', 'Assigned To', 'Condition', 'Status', 'Owner', 'Description']];
+            foreach ($query->with('assignee')->orderBy('name')->get() as $asset) {
+                $rows[] = [$asset->name, $asset->asset_tag_or_code, $asset->type ?: $asset->category, $asset->brand, $asset->serial_number, $asset->quantity_procured ?? $asset->warehouse_quantity, $asset->location, $asset->assignee?->name, $asset->condition, $asset->status, $asset->owner, $asset->description];
+            }
+            $format = $request->input('format');
+            $content = app(\App\Services\PerformanceExport::class)->{$format}($rows);
+            return response($content)->header('Content-Type', $format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->header('Content-Disposition', 'attachment; filename="office-assets.'.$format.'"')->header('Cache-Control', 'private, no-store');
+        }
 
         $tableName = (new $modelClass)->getTable();
         $columns = Schema::getColumnListing($tableName);

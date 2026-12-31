@@ -81,9 +81,10 @@
                     <a href="{{ route('portal.assets') }}" class="text-xs uppercase tracking-[0.2em] text-brand-white/50 transition hover:text-brand-white">
                         Reset
                     </a>
-                    <a href="{{ route('portal.export', ['table' => 'assets']) }}" data-no-asset-async class="rounded-full border border-emerald-500/30 px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300 transition hover:bg-emerald-500/10">
+                    <a href="{{ route('portal.export', ['table' => 'assets', 'format' => 'xlsx']) }}" data-no-asset-async class="rounded-full border border-emerald-500/30 px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300 transition hover:bg-emerald-500/10">
                         Export Excel
                     </a>
+                    <a href="{{ route('portal.export', ['table' => 'assets', 'format' => 'pdf']) }}" data-no-asset-async class="rounded-full border border-emerald-500/30 px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Export PDF</a>
                     @if($canCreateAssets)
                         <button type="button" @click.prevent="showModal = true" class="ml-auto rounded-full bg-brand-white px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-black transition hover:bg-brand-white/85">
                             Add Asset
