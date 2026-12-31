@@ -12,6 +12,7 @@
         </div>
     </x-slot>
 
+    @include('portal.hr-reporting.office-facilities-inventory')
     @if (session('status'))
         <div class="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-400">
             {{ session('status') }}

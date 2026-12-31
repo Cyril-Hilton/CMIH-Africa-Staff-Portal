@@ -47,7 +47,15 @@ class ExportController extends Controller
         if (strtolower($table) === 'assets' && in_array($request->input('format'), ['xlsx', 'pdf'], true)) {
             $rows = [['Asset', 'Tag / Code', 'Type', 'Brand', 'Serial Number', 'Quantity', 'Location', 'Assigned To', 'Condition', 'Status', 'Owner', 'Description']];
             foreach ($query->with('assignee')->orderBy('name')->get() as $asset) {
-                $rows[] = [$asset->name, $asset->asset_tag_or_code, $asset->type ?: $asset->category, $asset->brand, $asset->serial_number, $asset->quantity_procured, $asset->location, $asset->assignee?->name, $asset->condition, $asset->status, $asset->owner, html_entity_decode(strip_tags(preg_replace('/<\/(p|div|li)>|<br\s*\/?\s*>/i', ' ', $asset->description ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')];
+                $rows[] = [$asset->name, $asset->asset_tag_or_code, $asset->type ?: $asset->category, $asset->brand, $asset->serial_number, $asset->hr_details['inventory_quantity'] ?? $asset->quantity_procured, $asset->location, $asset->assignee?->name, $asset->condition, $asset->status, $asset->owner, html_entity_decode(strip_tags(preg_replace('/<\/(p|div|li)>|<br\s*\/?\s*>/i', ' ', $asset->description ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')];
+            }
+            if ($user->hasFullHrAccess()) {
+                $officeIds = \App\Models\Asset::where(fn($q) => $q->where('is_warehouse_tracked', false)->orWhereNull('is_warehouse_tracked'))->pluck('id')->all();
+                foreach (\App\Models\HrRegisterRecord::where('kind', 'facility')->orderBy('label')->get() as $facility) {
+                    $d = $facility->data;
+                    if (!empty($d['asset_id']) && in_array((int)$d['asset_id'], $officeIds, true)) continue;
+                    $rows[] = [$d['name'] ?? $facility->label, 'HR-FAC-'.$facility->id, $d['category'] ?? null, $d['brand'] ?? null, $d['serial_number'] ?? null, $d['quantity'] ?? null, $d['location'] ?? null, null, $d['condition'] ?? null, null, null, 'HR Facilities Register'];
+                }
             }
             $format = $request->input('format');
             $content = app(\App\Services\PerformanceExport::class)->{$format}($rows);
